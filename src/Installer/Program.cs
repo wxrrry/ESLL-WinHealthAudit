@@ -12,7 +12,7 @@ namespace WinHealthAudit.Installer
 {
     internal static class Program
     {
-        internal const string AppVersion = "2.1.2";
+        internal const string AppVersion = "2.1.3";
 
         [STAThread]
         private static int Main(string[] args)
@@ -393,7 +393,26 @@ namespace WinHealthAudit.Installer
             {
                 using (var s = Assembly.GetEntryAssembly().GetManifestResourceStream("logo.png"))
                 {
-                    if (s != null) logoBox.Image = Image.FromStream(s);
+                    if (s != null)
+                    {
+                        using (var tmp = Image.FromStream(s))
+                        {
+                            logoBox.Image = new Bitmap(tmp);
+                        }
+                    }
+                }
+                if (logoBox.Image == null)
+                {
+                    using (var s = Assembly.GetEntryAssembly().GetManifestResourceStream("logo.ico"))
+                    {
+                        if (s != null)
+                        {
+                            using (var ico = new Icon(s, 48, 48))
+                            {
+                                logoBox.Image = ico.ToBitmap();
+                            }
+                        }
+                    }
                 }
             }
             catch { }

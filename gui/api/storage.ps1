@@ -40,43 +40,58 @@ function Scan-StoragePath([string]$targetPath) {
     if (-not (Test-Path -LiteralPath $targetPath)) {
         return [pscustomobject]@{ ok = $false; error = 'Path does not exist' }
     }
-    if (Get-Command Write-JobLog -ErrorAction SilentlyContinue) { Write-JobLog "Scanning $targetPath ..." }
+    if (Get-Command Write-JobLog -ErrorAction SilentlyContinue) { Write-JobLog "Analyzing $targetPath ..." }
 
     $extStats = @{}
-    $topFiles = New-Object System.Collections.Generic.List[object]
+    $topFiles = New-Object 'System.Collections.Generic.List[object]'
     $folders = @()
     $totalBytes = [int64]0
     $fileCount = 0
 
-    $entries = Get-ChildItem -LiteralPath $targetPath -Force -ErrorAction SilentlyContinue
+    $skipNames = @('$RECYCLE.BIN', 'System Volume Information', 'Recovery', 'DumpStack.log', 'DumpStack.log.tmp', 'pagefile.sys', 'swapfile.sys', 'hiberfil.sys')
+    $entries = @(Get-ChildItem -LiteralPath $targetPath -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $skipNames })
+    $totalEntries = $entries.Count
+    $idx = 0
+
     foreach ($entry in $entries) {
+        $idx++
         if ($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }
         if ($entry.PSIsContainer) {
             $dirBytes = [int64]0
             $dirFiles = 0
+            if (Get-Command Write-JobLog -ErrorAction SilentlyContinue) {
+                Write-JobLog "[$idx/$totalEntries] Scanning $($entry.Name)..."
+            }
             try {
-                $stack = New-Object System.Collections.Generic.Stack[string]
+                $stack = New-Object 'System.Collections.Generic.Stack[string]'
                 $stack.Push($entry.FullName)
                 while ($stack.Count -gt 0) {
                     $cur = $stack.Pop()
-                    $di = New-Object System.IO.DirectoryInfo($cur)
-                    foreach ($f in $di.GetFiles()) {
-                        $len = $f.Length
-                        $dirBytes += $len
-                        $dirFiles++
-                        $fileCount++
-                        $ext = if ($f.Extension) { $f.Extension.ToLowerInvariant() } else { '(none)' }
-                        if (-not $extStats.ContainsKey($ext)) { $extStats[$ext] = [int64]0 }
-                        $extStats[$ext] += $len
-                        if ($len -ge 10485760) {
-                            $topFiles.Add([pscustomobject]@{ name = $f.Name; path = $f.FullName; bytes = $len })
+                    try {
+                        $di = New-Object System.IO.DirectoryInfo($cur)
+                        if ($di.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }
+                        $files = $di.GetFiles()
+                        for ($fi = 0; $fi -lt $files.Length; $fi++) {
+                            $f = $files[$fi]
+                            $len = $f.Length
+                            $dirBytes += $len
+                            $dirFiles++
+                            $fileCount++
+                            $ext = if ($f.Extension) { $f.Extension.ToLowerInvariant() } else { '(none)' }
+                            if (-not $extStats.ContainsKey($ext)) { $extStats[$ext] = [int64]0 }
+                            $extStats[$ext] += $len
+                            if ($len -ge 10485760) {
+                                $topFiles.Add([pscustomobject]@{ name = $f.Name; path = $f.FullName; bytes = $len })
+                            }
                         }
-                    }
-                    foreach ($sd in $di.GetDirectories()) {
-                        if (-not ($sd.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
-                            $stack.Push($sd.FullName)
+                        $subDirs = $di.GetDirectories()
+                        for ($diIdx = 0; $diIdx -lt $subDirs.Length; $diIdx++) {
+                            $sd = $subDirs[$diIdx]
+                            if (-not ($sd.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -and $sd.Name -notin $skipNames) {
+                                $stack.Push($sd.FullName)
+                            }
                         }
-                    }
+                    } catch { }
                 }
             } catch { }
             $totalBytes += $dirBytes
@@ -113,7 +128,9 @@ function Scan-StoragePath([string]$targetPath) {
         [pscustomobject]@{ ext = $_.Key; bytes = $_.Value }
     })
 
-    if (Get-Command Write-JobLog -ErrorAction SilentlyContinue) { Write-JobLog ("Done: $fileCount files, " + [math]::Round($totalBytes / 1GB, 2) + " GB") }
+    if (Get-Command Write-JobLog -ErrorAction SilentlyContinue) {
+        Write-JobLog ("Complete: $fileCount files, " + [math]::Round($totalBytes / 1GB, 2) + " GB analyzed.")
+    }
     return [pscustomobject]@{
         ok = $true
         path = $targetPath

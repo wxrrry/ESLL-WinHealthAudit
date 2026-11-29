@@ -39,7 +39,7 @@ $lastPath     = Join-Path $settingsDir 'last-result.json'
 $historyDir   = Join-Path $settingsDir 'history'
 $historyPath  = Join-Path $settingsDir 'history.json'
 
-$script:appVersion    = '2.1.2'
+$script:appVersion    = '2.1.3'
 $script:githubRepo    = 'wxrrry/ESLL-WinHealthAudit'
 $script:updateCache   = $null
 $script:updateCacheAt = [datetime]::MinValue
@@ -55,6 +55,37 @@ function Compare-SemVer([string]$a, [string]$b) {
         if ($va -lt $vb) { return -1 }
     }
     return 0
+}
+
+function Get-ReleaseHistory {
+    $notesDirs = @(
+        (Join-Path $guiDir 'notes'),
+        (Join-Path $rootDir 'docs\release-notes')
+    )
+    $dir = $notesDirs | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $dir) { return [pscustomobject]@{ ok = $true; current = $script:appVersion; items = @() } }
+
+    $files = Get-ChildItem -LiteralPath $dir -Filter "v*.md" -ErrorAction SilentlyContinue
+    $items = @()
+    foreach ($f in $files) {
+        $tag = $f.BaseName
+        $ver = $tag.TrimStart('v', 'V')
+        $content = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+        $items += [pscustomobject]@{
+            tag     = $tag
+            version = $ver
+            notes   = $content
+        }
+    }
+    $sorted = @($items | Sort-Object {
+        $parts = $_.version.Split('.')
+        $maj = 0; $min = 0; $patch = 0
+        if ($parts.Length -ge 1) { [void][int]::TryParse($parts[0], [ref]$maj) }
+        if ($parts.Length -ge 2) { [void][int]::TryParse($parts[1], [ref]$min) }
+        if ($parts.Length -ge 3) { [void][int]::TryParse($parts[2], [ref]$patch) }
+        ($maj * 1000000) + ($min * 1000) + $patch
+    } -Descending)
+    return [pscustomobject]@{ ok = $true; current = $script:appVersion; items = $sorted }
 }
 
 function Get-UpdateInfo([bool]$force = $false) {
@@ -896,6 +927,10 @@ function Handle-Request($stream, [string]$method, [string]$target, [string]$body
         '/api/update-check' {
             $forceUpd = ($query -match '(^|&)force=1')
             Send-Json $stream (Get-UpdateInfo $forceUpd)
+        }
+
+        '/api/release-history' {
+            Send-Json $stream (Get-ReleaseHistory)
         }
 
         '/api/open-url' {

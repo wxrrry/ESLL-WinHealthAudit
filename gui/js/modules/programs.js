@@ -33,22 +33,34 @@
         const res = WHA.cache.programs || await api('programs', 'installed');
         WHA.cache.programs = res;
         const items = res.items || [];
+        const availableDrives = Array.from(new Set(items.map(x => x.drive || 'C:'))).filter(Boolean).sort();
+        let selectedDrive = 'ALL';
+
         body.innerHTML = `
-          <div class="findbar" style="padding:0 0 12px">
-            <input class="find-input" id="prg-q" placeholder="${t('Search installed programs...', 'Поиск программ...')}">
+          <div class="findbar" style="padding:0 0 10px">
+            <input class="find-input" id="prg-q" placeholder="${t('Search installed programs & games...', 'Поиск программ и игр...')}">
             <button class="pill small" id="prg-refresh">${t('Refresh', 'Обновить')}</button>
             <div class="find-count" id="prg-cnt">${items.length}</div>
           </div>
+          <div class="subtabs" id="prg-drives-bar" style="margin-bottom:12px">
+            <button class="subtab active" data-pdrv="ALL">${t('All Drives', 'Все диски')} (${items.length})</button>
+            ${availableDrives.map(d => `<button class="subtab" data-pdrv="${d}">${d} (${items.filter(x => (x.drive || 'C:') === d).length})</button>`).join('')}
+          </div>
           <div id="prg-leftovers" class="esll-card hidden" style="margin-bottom:14px"></div>
           <table class="esll-table">
-            <thead><tr><th>${t('Name', 'Название')}</th><th>${t('Publisher', 'Издатель')}</th><th>${t('Version', 'Версия')}</th><th>${t('Size', 'Размер')}</th><th></th></tr></thead>
+            <thead><tr><th>${t('Name', 'Название')}</th><th>${t('Drive', 'Диск')}</th><th>${t('Publisher', 'Издатель')}</th><th>${t('Version', 'Версия')}</th><th>${t('Size', 'Размер')}</th><th></th></tr></thead>
             <tbody id="prg-rows"></tbody>
           </table>`;
 
         const renderRows = (q) => {
-          const fl = items.filter(x => !q || (x.name + ' ' + x.publisher).toLowerCase().includes(q));
+          const lq = (q || '').toLowerCase();
+          const fl = items.filter(x => {
+            const matchQ = !lq || (x.name + ' ' + (x.publisher || '') + ' ' + (x.type || '')).toLowerCase().includes(lq);
+            const matchDrv = (selectedDrive === 'ALL') || ((x.drive || 'C:') === selectedDrive);
+            return matchQ && matchDrv;
+          });
           body.querySelector('#prg-cnt').textContent = fl.length;
-          body.querySelector('#prg-rows').innerHTML = fl.slice(0, 150).map((p, idx) => {
+          body.querySelector('#prg-rows').innerHTML = fl.slice(0, 200).map((p, idx) => {
             const letter = esc((p.name || '?').trim().charAt(0).toUpperCase());
             const imgTag = p.icon
               ? `<img src="/api/app-icon?p=${encodeURIComponent(p.icon)}" alt="" onload="this.style.opacity=1" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .15s;background:#0a0a0a;border-radius:5px">`
@@ -57,6 +69,7 @@
             return `
             <tr data-pidx="${idx}" style="cursor:pointer">
               <td><div style="display:flex;align-items:center">${iconHtml}<span>${esc(p.name)}</span></div></td>
+              <td><span class="badge">${esc(p.drive || 'C:')}</span></td>
               <td>${esc(p.publisher)}</td>
               <td class="mono">${esc(p.version)}</td>
               <td class="mono">${p.sizeMB ? p.sizeMB + ' MB' : '—'}</td>
@@ -87,6 +100,15 @@
           });
         };
 
+        body.querySelectorAll('#prg-drives-bar button').forEach(btn => {
+          btn.onclick = () => {
+            body.querySelectorAll('#prg-drives-bar button').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedDrive = btn.getAttribute('data-pdrv');
+            renderRows(body.querySelector('#prg-q').value);
+          };
+        });
+
         function openProgramModal(p) {
           if (!p) return;
           const old = document.getElementById('prg-detail-modal');
@@ -108,6 +130,7 @@
                 </div>
                 <button class="pill small" id="pm-close">✕</button>
               </div>
+              <div class="dline"><div class="dk">${t('Drive & Type', 'Диск и тип')}</div><div class="dv mono"><span class="badge">${esc(p.drive || 'C:')}</span> ${esc(p.type || 'Win32')}</div></div>
               <div class="dline"><div class="dk">${t('Install path', 'Путь установки')}</div><div class="dv mono">${esc(p.installLocation || '—')}</div></div>
               <div class="dline"><div class="dk">${t('Size / Date', 'Размер / Дата')}</div><div class="dv mono">${p.sizeMB ? p.sizeMB + ' MB' : '—'} · ${esc(p.installDate || '—')}</div></div>
               <div class="dline"><div class="dk">${t('Icon source', 'Источник иконки')}</div><div class="dv mono">${esc(p.icon || '—')}</div></div>

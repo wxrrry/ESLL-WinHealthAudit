@@ -16,8 +16,13 @@
       </div>
 
       <div id="stg-drives" class="grid-4" style="margin-bottom:16px"></div>
-      <div id="stg-log" class="job-log hidden"></div>
-      <div id="stg-result"></div>
+      <div id="stg-log" class="job-log hidden" style="margin-bottom:16px"></div>
+      <div id="stg-result">
+        <div class="esll-card" style="text-align:center;padding:36px 20px">
+          <div style="font-size:15px;margin-bottom:6px">${t('Click any drive above or enter path to start analyzing space', 'Выберите диск выше или укажите путь для анализа свободного места')}</div>
+          <div class="esll-meta">${t('Visualizes folder breakdown, largest files and duplicates across any disk', 'Анализирует папки, крупные файлы и дубликаты на любом выбранном диске')}</div>
+        </div>
+      </div>
     `;
 
     const logEl = root.querySelector('#stg-log');
@@ -43,16 +48,27 @@
     }
 
     function startScan(target) {
+      if (!target) target = 'C:\\';
+      pathInput.value = target;
+      resEl.innerHTML = `<div class="esll-card" style="text-align:center;padding:24px"><div class="spinner" style="margin:0 auto 10px"></div><div class="esll-meta">${t('Analyzing folders in', 'Анализ папок в')} <b>${esc(target)}</b>...</div></div>`;
       runJob('storage', 'scan', { path: target }, logEl, (data) => {
         if (!data || !data.ok) {
           resEl.innerHTML = `<div class="esll-card">${esc(data && data.error || 'Scan failed')}</div>`;
           return;
         }
+        if (logEl) logEl.classList.add('hidden');
         const total = Math.max(1, data.totalBytes);
         const topSegs = (data.folders || []).slice(0, 8);
         const shades = ['#ffffff', '#cccccc', '#a3a3a3', '#808080', '#636363', '#4a4a4a', '#363636', '#262626'];
 
+        const isRoot = /^[a-zA-Z]:\\?$/.test(target.trim());
+        const parentPath = isRoot ? '' : target.replace(/[\\\/][^\\\/]+[\\\/]?$/, '') || (target.slice(0, 2) + '\\');
+
         resEl.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="font-size:14px;font-weight:500">${esc(data.path)} <span class="badge" style="margin-left:8px">${fmtBytes(data.totalBytes)}</span></div>
+            ${!isRoot && parentPath ? `<button class="pill small" id="stg-up" data-up="${esc(parentPath)}">↑ ${t('Up to', 'Вверх в')} ${esc(parentPath)}</button>` : ''}
+          </div>
           <div class="treemap-bar">
             ${topSegs.map((f, i) => `<div class="treemap-seg" title="${esc(f.name)} (${fmtBytes(f.bytes)})" data-go="${f.isDir ? esc(f.path) : ''}" style="width:${Math.max(2, (f.bytes / total) * 100)}%;background:${shades[i % shades.length]}"></div>`).join('')}
           </div>
@@ -63,9 +79,9 @@
               <table class="esll-table">
                 <thead><tr><th>${t('Name', 'Имя')}</th><th>${t('Size', 'Размер')}</th><th>%</th><th></th></tr></thead>
                 <tbody>
-                  ${(data.folders || []).slice(0, 25).map(f => `
+                  ${(data.folders || []).slice(0, 30).map(f => `
                     <tr>
-                      <td>${f.isDir ? '▸ ' : ''}${esc(f.name)}</td>
+                      <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.name)}">${f.isDir ? '▸ ' : ''}${esc(f.name)}</td>
                       <td class="mono">${fmtBytes(f.bytes)}</td>
                       <td class="mono">${((f.bytes / total) * 100).toFixed(1)}%</td>
                       <td style="text-align:right;white-space:nowrap">
@@ -82,9 +98,9 @@
               <table class="esll-table">
                 <thead><tr><th>${t('File', 'Файл')}</th><th>${t('Size', 'Размер')}</th><th></th></tr></thead>
                 <tbody>
-                  ${(data.largest || []).slice(0, 20).map(f => `
+                  ${(data.largest || []).slice(0, 25).map(f => `
                     <tr>
-                      <td title="${esc(f.path)}">${esc(f.name)}</td>
+                      <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.path)}">${esc(f.name)}</td>
                       <td class="mono">${fmtBytes(f.bytes)}</td>
                       <td style="text-align:right;white-space:nowrap">
                         <button class="hidebtn" data-rev="${esc(f.path)}">${t('Show', 'Показать')}</button>
@@ -96,6 +112,9 @@
             </div>
           </div>
         `;
+
+        const upBtn = resEl.querySelector('#stg-up');
+        if (upBtn) upBtn.onclick = () => startScan(upBtn.getAttribute('data-up'));
 
         resEl.querySelectorAll('[data-go]').forEach(el => {
           const p = el.getAttribute('data-go');

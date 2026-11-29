@@ -456,7 +456,7 @@
           <div class="panel" id="settings-panel">
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:12px;margin-bottom:16px">
               <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-              <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent">v2.1.2 · ESLL</button>
+              <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent">v2.1.3 · ESLL</button>
             </div>
             <div class="grid-2" style="gap:20px">
               <div>
@@ -538,7 +538,7 @@
           </div>
         </div>
 
-        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.2 (Check updates)">v2.1.2</button>
+        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.3 (History & updates)">v2.1.3</button>
       </div>
     </header>
 
@@ -1963,7 +1963,56 @@
     if (window.WHA && window.WHA.preloadAll) window.WHA.preloadAll();
   }, 650);
 
-  // GitHub Release update checker
+  // Clean Markdown Renderer for Release Notes & Update Modals
+  function renderMarkdown(md) {
+    if (!md) return "";
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    const lines = md.split(/\r?\n/);
+    let html = "";
+    let inList = false;
+
+    const formatInline = (s) => {
+      let res = esc(s);
+      res = res.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#fff;font-weight:600">$1</strong>');
+      res = res.replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,.09);padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;font-size:12px;color:#fff">$1</code>');
+      res = res.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:#fff;text-decoration:underline">$1</a>');
+      return res;
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i].trim();
+      if (!line) {
+        if (inList) { html += "</ul>"; inList = false; }
+        continue;
+      }
+      if (line.startsWith("### ")) {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<div style="font-size:13.5px;font-weight:600;color:#fff;margin:12px 0 4px">${formatInline(line.slice(4))}</div>`;
+        continue;
+      }
+      if (line.startsWith("## ")) {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<div style="font-size:14.5px;font-weight:600;color:#fff;margin:14px 0 6px;border-bottom:1px solid var(--hair);padding-bottom:4px">${formatInline(line.slice(3))}</div>`;
+        continue;
+      }
+      if (line.startsWith("# ")) {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<div style="font-size:16px;font-weight:600;color:#fff;margin:6px 0 8px">${formatInline(line.slice(2))}</div>`;
+        continue;
+      }
+      if (line.startsWith("- ") || line.startsWith("* ")) {
+        if (!inList) { html += `<ul style="margin:4px 0 10px 18px;padding:0;list-style-type:square;color:rgba(255,255,255,.82)">`; inList = true; }
+        html += `<li style="margin:5px 0;line-height:1.5">${formatInline(line.slice(2))}</li>`;
+        continue;
+      }
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<p style="margin:4px 0 8px;line-height:1.5;color:rgba(255,255,255,.82)">${formatInline(line)}</p>`;
+    }
+    if (inList) html += "</ul>";
+    return html;
+  }
+
+  // GitHub Release update checker modal
   function showUpdateModal(info) {
     const old = document.getElementById("wha-update-modal");
     if (old) old.remove();
@@ -1973,22 +2022,21 @@
     back.className = "wha-modal-back";
     const escHtml = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     const notesRaw = (info.body || "").trim();
-    const notes = notesRaw.length > 900 ? notesRaw.slice(0, 900) + "…" : notesRaw;
 
     back.innerHTML = `
-      <div class="wha-modal" style="max-width:560px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div class="wha-modal" style="max-width:580px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
           <span class="badge">v${escHtml(info.current)} → v${escHtml(info.latest)}</span>
           <button class="pill small" id="upd-close-x">✕</button>
         </div>
-        <div class="mod-title" style="font-size:20px;margin-bottom:6px">${isRu ? "Доступна новая версия" : "New Version Available"}</div>
+        <div class="mod-title" style="font-size:20px;margin-bottom:6px">${isRu ? "Доступно обновление" : "Update Available"}</div>
         <div class="mod-sub" style="margin-bottom:14px">${escHtml(info.name || ("WinHealthAudit v" + info.latest))}</div>
-        ${notes ? `<pre style="white-space:pre-wrap;font-family:inherit;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.78);background:rgba(255,255,255,.03);border:1px solid var(--hair);padding:12px 14px;border-radius:10px;max-height:220px;overflow:auto;margin:0 0 16px">${escHtml(notes)}</pre>` : ""}
+        ${notesRaw ? `<div style="font-size:13px;line-height:1.5;background:rgba(255,255,255,.03);border:1px solid var(--hair);padding:14px 16px;border-radius:10px;max-height:260px;overflow:auto;margin:0 0 16px">${renderMarkdown(notesRaw)}</div>` : ""}
         <div class="mod-actions" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
           <button class="pill small" id="upd-skip">${isRu ? "Пропустить версию" : "Skip version"}</button>
           <button class="pill small" id="upd-later">${isRu ? "Позже" : "Later"}</button>
-          <button class="pill small" id="upd-gh">${isRu ? "Страница GitHub" : "GitHub Release"}</button>
-          <button class="pill solid" id="upd-install">${isRu ? "Установить обновление" : "Download Installer"}</button>
+          <button class="pill small" id="upd-gh">${isRu ? "GitHub Release" : "GitHub Release"}</button>
+          <button class="pill solid" id="upd-install">${isRu ? "Установить обновление" : "Download & Install"}</button>
         </div>
       </div>
     `;
@@ -2018,6 +2066,87 @@
     };
   }
 
+  // Release History & What's New modal
+  async function showReleaseHistoryModal(targetVer) {
+    const old = document.getElementById("wha-history-modal");
+    if (old) old.remove();
+    const isRu = (window.WHA_LANG === "ru");
+    const back = document.createElement("div");
+    back.id = "wha-history-modal";
+    back.className = "wha-modal-back";
+
+    back.innerHTML = `
+      <div class="wha-modal" style="max-width:680px;width:100%">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <div>
+            <div style="font-size:18px;font-weight:400;margin-bottom:2px">${isRu ? "История версий и изменений" : "Release History & Changelog"}</div>
+            <div class="esll-meta">${isRu ? "Все обновления WinHealthAudit \\\\ ESLL" : "All updates for WinHealthAudit \\\\ ESLL"}</div>
+          </div>
+          <button class="pill small" id="rhm-close">✕</button>
+        </div>
+        <div id="rhm-body" style="min-height:220px;display:flex;align-items:center;justify-content:center"><div class="spinner"></div></div>
+      </div>
+    `;
+    document.body.appendChild(back);
+
+    back.onclick = (e) => { if (e.target === back) back.remove(); };
+    back.querySelector("#rhm-close").onclick = () => back.remove();
+
+    try {
+      const data = await fetch("/api/release-history").then(r => r.json());
+      const items = (data && data.items) || [];
+      if (!items.length) {
+        back.querySelector("#rhm-body").innerHTML = `<div class="esll-card">${isRu ? "Нет сохраненных описаний версий" : "No release notes found"}</div>`;
+        return;
+      }
+
+      let activeVer = targetVer || items[0].version;
+      const renderContent = (ver) => {
+        activeVer = ver;
+        const curItem = items.find(x => x.version === ver) || items[0];
+        back.querySelector("#rhm-body").innerHTML = `
+          <div style="display:grid;grid-template-columns:140px 1fr;gap:16px;width:100%">
+            <div style="display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--hair);padding-right:12px;max-height:360px;overflow-y:auto">
+              ${items.map(it => `
+                <button class="subtab ${it.version === activeVer ? "active" : ""}" data-ver="${it.version}" style="text-align:left;width:100%;margin:0;padding:6px 10px;font-size:12px">
+                  v${it.version} ${it.version === data.current ? '<span class="badge" style="margin-left:4px">current</span>' : ''}
+                </button>
+              `).join('')}
+            </div>
+            <div style="max-height:360px;overflow-y:auto;padding-right:6px">
+              <div style="font-size:13px;line-height:1.5">${renderMarkdown(curItem.notes)}</div>
+            </div>
+          </div>
+          <div class="mod-actions" style="margin-top:16px;justify-content:space-between">
+            <button class="pill small" id="rhm-check">${isRu ? "Проверить обновления на GitHub" : "Check for Updates"}</button>
+            <button class="pill small solid" id="rhm-done">${isRu ? "Закрыть" : "Close"}</button>
+          </div>
+        `;
+
+        back.querySelectorAll("[data-ver]").forEach(btn => {
+          btn.onclick = () => renderContent(btn.getAttribute("data-ver"));
+        });
+        back.querySelector("#rhm-done").onclick = () => back.remove();
+        back.querySelector("#rhm-check").onclick = () => { back.remove(); checkAppUpdate(true); };
+      };
+      renderContent(activeVer);
+    } catch (e) {
+      back.querySelector("#rhm-body").innerHTML = `<div class="esll-card">Failed to load release notes: ${e}</div>`;
+    }
+  }
+
+  // Automatic "What's New in this version" after install or update
+  async function checkWhatsNewPrompt() {
+    const currentVer = "2.1.3";
+    const seenVer = localStorage.getItem("wha_seen_version");
+    if (seenVer !== currentVer) {
+      localStorage.setItem("wha_seen_version", currentVer);
+      if (params.get("nointro") !== "1") {
+        setTimeout(() => showReleaseHistoryModal(currentVer), 1600);
+      }
+    }
+  }
+
   async function checkAppUpdate(manual) {
     try {
       const r = await fetch("/api/update-check" + (manual ? "?force=1" : "")).then(x => x.json());
@@ -2037,12 +2166,14 @@
   }
 
   const updBtn = document.getElementById("btn-check-upd");
-  if (updBtn) updBtn.onclick = () => checkAppUpdate(true);
+  if (updBtn) updBtn.onclick = () => showReleaseHistoryModal();
   const hdrVerPill = document.getElementById("hdr-ver-pill");
-  if (hdrVerPill) hdrVerPill.onclick = () => checkAppUpdate(true);
+  if (hdrVerPill) hdrVerPill.onclick = () => showReleaseHistoryModal();
+
+  checkWhatsNewPrompt();
 
   if (params.get("nointro") !== "1") {
-    setTimeout(() => checkAppUpdate(false), 1400);
+    setTimeout(() => checkAppUpdate(false), 2400);
   }
 </script>
 </body>
