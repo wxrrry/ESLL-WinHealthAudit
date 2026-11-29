@@ -1,0 +1,37 @@
+name: Feature Request
+description: Suggest a new module, check, or improvement for WinHealthAudit
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make WinHealthAudit even better? Tell us about it!
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area / Module
+      options:
+        - Overview / Hardware & Peripherals
+        - Health Audit Checks
+        - Live Monitor
+        - Drivers / Programs / Storage
+        - Optimizer / Privacy
+        - UI / UX & Localization
+        - New Module
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or need does this address?
+      description: Describe the use case or workflow you want improved.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe how you envision this feature working.
+    validations:
+      required: false

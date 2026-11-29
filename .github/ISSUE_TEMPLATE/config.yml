@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Community Discussions & Questions
+    url: https://github.com/wxrrry/ESLL-WinHealthAudit/discussions
+    about: Ask questions, share feedback, or discuss ideas with the community.
+  - name: Security Policy & Vulnerability Reporting
+    url: https://github.com/wxrrry/ESLL-WinHealthAudit/blob/main/SECURITY.md
+    about: Review our security architecture or report a security issue.

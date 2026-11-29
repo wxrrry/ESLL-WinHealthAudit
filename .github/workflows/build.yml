@@ -49,7 +49,16 @@ jobs:
         run: |
           $tag  = $env:GITHUB_REF_NAME
           $title = "WinHealthAudit $($tag -replace '^v','')"
-          $assets = 'bin/WinHealthAudit-Setup.exe'
+          $exe = 'bin/WinHealthAudit-Setup.exe'
+          $sums = 'bin/SHA256SUMS.txt'
+
+          # Generate SHA256 checksums for all built executables
+          Get-ChildItem -Path 'bin/*.exe' | ForEach-Object {
+            $h = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)"
+          } | Set-Content -Path $sums -Encoding UTF8
+
+          $assets = @($exe, $sums)
           $notes = "docs/release-notes/$tag.md"
 
           gh release view $tag 2>$null | Out-Null

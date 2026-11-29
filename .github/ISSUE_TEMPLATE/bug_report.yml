@@ -1,0 +1,69 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in WinHealthAudit
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please fill in the details below so we can reproduce and fix it quickly.
+  - type: input
+    id: version
+    attributes:
+      label: WinHealthAudit Version
+      description: Which version are you running? (shown in the top-right corner of the app)
+      placeholder: e.g. v2.1.8
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Windows Version
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module
+      options:
+        - Overview (Главная)
+        - Audit (Аудит)
+        - Monitor (Монитор)
+        - Drivers (Драйверы)
+        - Programs (Программы)
+        - Storage (Диски)
+        - Optimizer (Оптимизация)
+        - Privacy (Приватность)
+        - Benchmark (Тест ПК)
+        - Tester (Тестер устройств)
+        - Automation (Задачи)
+        - Installer / Updater
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug or error message.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open module '...'
+        2. Click '...'
+        3. See error
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Screenshots (optional)
+      description: Paste any error text, console output, or drag & drop screenshots.
+    validations:
+      required: false

@@ -39,7 +39,7 @@ $lastPath     = Join-Path $settingsDir 'last-result.json'
 $historyDir   = Join-Path $settingsDir 'history'
 $historyPath  = Join-Path $settingsDir 'history.json'
 
-$script:appVersion    = '2.1.8'
+$script:appVersion    = '2.1.9'
 $script:githubRepo    = 'wxrrry/ESLL-WinHealthAudit'
 $script:updateCache   = $null
 $script:updateCacheAt = [datetime]::MinValue
