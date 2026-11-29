@@ -12,6 +12,8 @@ namespace WinHealthAudit.Installer
 {
     internal static class Program
     {
+        internal const string AppVersion = "2.1.0";
+
         [STAThread]
         private static int Main(string[] args)
         {
@@ -22,7 +24,7 @@ namespace WinHealthAudit.Installer
 
             foreach (var a in args)
             {
-                if (a.Equals("/S", StringComparison.OrdinalIgnoreCase) || a.Equals("--silent", StringComparison.OrdinalIgnoreCase))
+                if (a.Equals("/S", StringComparison.OrdinalIgnoreCase) || a.Equals("--silent", StringComparison.OrdinalIgnoreCase) || a.Equals("/UPDATE", StringComparison.OrdinalIgnoreCase))
                     silent = true;
                 else if (a.StartsWith("/D=", StringComparison.OrdinalIgnoreCase))
                     silentDir = a.Substring(3).Trim('"');
@@ -38,7 +40,11 @@ namespace WinHealthAudit.Installer
 
             if (silent)
             {
-                var dir = EnsureProjectFolder(silentDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinHealthAudit"));
+                var existing = DetectExistingInstall();
+                var defaultDir = existing != null && !string.IsNullOrWhiteSpace(existing.InstallDir)
+                    ? existing.InstallDir
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinHealthAudit");
+                var dir = EnsureProjectFolder(silentDir ?? defaultDir);
                 InstallFiles(dir, desktop, startMenu, null);
                 return 0;
             }
@@ -47,6 +53,82 @@ namespace WinHealthAudit.Installer
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new InstallerForm());
             return 0;
+        }
+
+        internal sealed class ExistingInstallInfo
+        {
+            public string InstallDir;
+            public string Version;
+        }
+
+        internal static ExistingInstallInfo DetectExistingInstall()
+        {
+            try
+            {
+                using (var ukey = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\WinHealthAudit"))
+                {
+                    if (ukey != null)
+                    {
+                        var loc = ukey.GetValue("InstallLocation") as string;
+                        var ver = ukey.GetValue("DisplayVersion") as string;
+                        if (!string.IsNullOrWhiteSpace(loc) && File.Exists(Path.Combine(loc, "WinHealthAudit.exe")))
+                        {
+                            return new ExistingInstallInfo { InstallDir = loc, Version = ver ?? "" };
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            var def = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinHealthAudit");
+            if (File.Exists(Path.Combine(def, "WinHealthAudit.exe")))
+            {
+                return new ExistingInstallInfo { InstallDir = def, Version = "" };
+            }
+            return null;
+        }
+
+        private static void StopRunningInstances()
+        {
+            try
+            {
+                foreach (var name in new[] { "WinHealthAudit", "WinHealthAudit.Core" })
+                {
+                    foreach (var p in Process.GetProcessesByName(name))
+                    {
+                        try
+                        {
+                            if (!p.HasExited)
+                            {
+                                p.CloseMainWindow();
+                                if (!p.WaitForExit(1200))
+                                    p.Kill();
+                                p.WaitForExit(1500);
+                            }
+                        }
+                        catch { }
+                        finally { p.Dispose(); }
+                    }
+                }
+            }
+            catch { }
+
+            // Also stop background app.ps1 server if still holding files
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"Get-CimInstance Win32_Process -Filter \\\"Name='powershell.exe'\\\" | Where-Object { $_.CommandLine -like '*WinHealthAudit*app.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using (var proc = Process.Start(psi))
+                {
+                    if (proc != null) proc.WaitForExit(3000);
+                }
+            }
+            catch { }
         }
 
         internal static string EnsureProjectFolder(string chosenPath)
@@ -63,18 +145,34 @@ namespace WinHealthAudit.Installer
 
         internal static void InstallFiles(string targetDir, bool desktopShortcut, bool startMenuShortcut, Action<int, string> onProgress)
         {
-            if (onProgress != null) onProgress(15, "Creating directory...");
+            var isUpdate = File.Exists(Path.Combine(targetDir, "WinHealthAudit.exe"));
+            if (isUpdate)
+            {
+                if (onProgress != null) onProgress(10, "Closing running WinHealthAudit instances...");
+                StopRunningInstances();
+            }
+
+            if (onProgress != null) onProgress(20, "Preparing directory (preserving settings & history)...");
             Directory.CreateDirectory(targetDir);
 
-            if (onProgress != null) onProgress(40, "Extracting WinHealthAudit.exe...");
-            ExtractResource("WinHealthAudit.exe", Path.Combine(targetDir, "WinHealthAudit.exe"));
+            // Clear cached gui.zip so the updated executable always extracts fresh GUI assets
+            try
+            {
+                var appRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinHealthAudit");
+                var cachedZip = Path.Combine(appRoot, "gui.zip");
+                if (File.Exists(cachedZip)) File.Delete(cachedZip);
+            }
+            catch { }
 
-            if (onProgress != null) onProgress(70, "Extracting WinHealthAudit.Core.exe...");
-            ExtractResource("WinHealthAudit.Core.exe", Path.Combine(targetDir, "WinHealthAudit.Core.exe"));
+            if (onProgress != null) onProgress(45, isUpdate ? "Updating WinHealthAudit.exe..." : "Extracting WinHealthAudit.exe...");
+            ExtractResourceWithRetry("WinHealthAudit.exe", Path.Combine(targetDir, "WinHealthAudit.exe"));
+
+            if (onProgress != null) onProgress(72, isUpdate ? "Updating WinHealthAudit.Core.exe..." : "Extracting WinHealthAudit.Core.exe...");
+            ExtractResourceWithRetry("WinHealthAudit.Core.exe", Path.Combine(targetDir, "WinHealthAudit.Core.exe"));
 
             var exePath = Path.Combine(targetDir, "WinHealthAudit.exe");
 
-            if (onProgress != null) onProgress(85, "Registering in Windows Search & Start Menu...");
+            if (onProgress != null) onProgress(88, "Registering in Windows Search & Start Menu...");
             RegisterWindowsApp(targetDir, exePath);
 
             if (desktopShortcut)
@@ -89,7 +187,26 @@ namespace WinHealthAudit.Installer
                 CreateShortcut(Path.Combine(smFolder, "WinHealthAudit.lnk"), exePath, targetDir);
             }
 
-            if (onProgress != null) onProgress(100, "Installation complete.");
+            if (onProgress != null) onProgress(100, isUpdate ? "Update complete." : "Installation complete.");
+        }
+
+        private static void ExtractResourceWithRetry(string name, string dest)
+        {
+            Exception last = null;
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    ExtractResource(name, dest);
+                    return;
+                }
+                catch (IOException ex)
+                {
+                    last = ex;
+                    System.Threading.Thread.Sleep(350);
+                }
+            }
+            if (last != null) throw last;
         }
 
         private static void RegisterWindowsApp(string targetDir, string exePath)
@@ -109,7 +226,7 @@ namespace WinHealthAudit.Installer
                     if (ukey != null)
                     {
                         ukey.SetValue("DisplayName", "WinHealthAudit \\\\ ESLL");
-                        ukey.SetValue("DisplayVersion", "2.0.0");
+                        ukey.SetValue("DisplayVersion", AppVersion);
                         ukey.SetValue("Publisher", "ESLL");
                         ukey.SetValue("InstallLocation", targetDir);
                         ukey.SetValue("DisplayIcon", exePath + ",0");
@@ -330,9 +447,14 @@ namespace WinHealthAudit.Installer
                 AutoSize = true
             };
 
+            var existing = Program.DetectExistingInstall();
+            var initialDir = existing != null && !string.IsNullOrWhiteSpace(existing.InstallDir)
+                ? existing.InstallDir
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinHealthAudit");
+
             _pathBox = new TextBox
             {
-                Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinHealthAudit"),
+                Text = initialDir,
                 Location = new Point(22, 74),
                 Size = new Size(388, 26),
                 BackColor = Color.FromArgb(22, 22, 22),
@@ -407,6 +529,25 @@ namespace WinHealthAudit.Installer
             };
             _btnInstall.FlatAppearance.BorderSize = 0;
             _btnInstall.Click += OnInstallClick;
+
+            Action refreshMode = () =>
+            {
+                var d = Program.EnsureProjectFolder(_pathBox.Text);
+                var installedHere = !string.IsNullOrWhiteSpace(d) && File.Exists(Path.Combine(d, "WinHealthAudit.exe"));
+                if (installedHere)
+                {
+                    var verInfo = existing != null && !string.IsNullOrWhiteSpace(existing.Version) ? " (v" + existing.Version + ")" : "";
+                    _status.Text = "Existing install" + verInfo + " -> Update to v" + Program.AppVersion + " / Обновить";
+                    _btnInstall.Text = "Update / Обновить";
+                }
+                else
+                {
+                    _status.Text = "Ready to install / Готово к установке";
+                    _btnInstall.Text = "Install / Установить";
+                }
+            };
+            _pathBox.TextChanged += (s, e) => refreshMode();
+            refreshMode();
 
             Controls.AddRange(new Control[] { btnClose, btnMin, logoBox, title, sub, card, _progTrack, _status, _btnInstall });
         }
