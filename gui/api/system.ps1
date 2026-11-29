@@ -138,11 +138,13 @@ function Get-LiveTelemetry {
 
     $gpuInfo = $null
     try {
-        # Find nvidia-smi.exe via multiple paths (Get-Command may miss it in job context)
+        # Find nvidia-smi.exe via multiple paths (including 64-bit Sysnative for 32-bit processes)
         $nvPaths = @(
             'nvidia-smi.exe',
             "$env:SystemRoot\System32\nvidia-smi.exe",
+            "$env:SystemRoot\Sysnative\nvidia-smi.exe",
             'C:\Windows\System32\nvidia-smi.exe',
+            'C:\Windows\Sysnative\nvidia-smi.exe',
             'C:\Program Files\NVIDIA Corporation\NVSMI\nvidia-smi.exe',
             'C:\Program Files\NVIDIA Corporation\nvidia-smi.exe'
         )

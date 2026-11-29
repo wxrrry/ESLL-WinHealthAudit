@@ -456,7 +456,7 @@
           <div class="panel" id="settings-panel">
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:12px;margin-bottom:16px">
               <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-              <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent">v2.1.1 · ESLL</button>
+              <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent">v2.1.2 · ESLL</button>
             </div>
             <div class="grid-2" style="gap:20px">
               <div>
@@ -537,6 +537,8 @@
             </div>
           </div>
         </div>
+
+        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.2 (Check updates)">v2.1.2</button>
       </div>
     </header>
 
@@ -2036,6 +2038,8 @@
 
   const updBtn = document.getElementById("btn-check-upd");
   if (updBtn) updBtn.onclick = () => checkAppUpdate(true);
+  const hdrVerPill = document.getElementById("hdr-ver-pill");
+  if (hdrVerPill) hdrVerPill.onclick = () => checkAppUpdate(true);
 
   if (params.get("nointro") !== "1") {
     setTimeout(() => checkAppUpdate(false), 1400);

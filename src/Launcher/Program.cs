@@ -83,15 +83,13 @@ namespace WinHealthAudit.Window
 
             var engine = ExtractEngine(appRoot) ?? FindEngine(dir);
 
-            if (!PageUp(_port) || IsElevated())
+            StopOrphanServer();
+            if (!IsPortFree(_port))
             {
-                if (!IsPortFree(_port) && !IsElevated())
-                {
-                    _port = FindFreePort();
-                }
-                StartServer(script, engine, exePath, _port);
-                WaitForServer(_port);
+                _port = FindFreePort();
             }
+            StartServer(script, engine, exePath, _port);
+            WaitForServer(_port);
 
             OpenStandaloneWindow(appRoot);
         }
@@ -301,11 +299,37 @@ namespace WinHealthAudit.Window
             return p;
         }
 
+        private static void StopOrphanServer()
+        {
+            try
+            {
+                var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                var sysnativePs = Path.Combine(winDir, "Sysnative", "WindowsPowerShell", "v1.0", "powershell.exe");
+                var psExe = File.Exists(sysnativePs) ? sysnativePs : "powershell.exe";
+                var psi = new ProcessStartInfo
+                {
+                    FileName = psExe,
+                    Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"Get-CimInstance Win32_Process -Filter \\\"Name='powershell.exe'\\\" | Where-Object { $_.CommandLine -like '*WinHealthAudit*app.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using (var proc = Process.Start(psi))
+                {
+                    if (proc != null) proc.WaitForExit(2500);
+                }
+            }
+            catch { }
+        }
+
         private static void StartServer(string script, string engine, string exePath, int port)
         {
+            var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            var sysnativePs = Path.Combine(winDir, "Sysnative", "WindowsPowerShell", "v1.0", "powershell.exe");
+            var psExe = File.Exists(sysnativePs) ? sysnativePs : "powershell.exe";
+
             var info = new ProcessStartInfo
             {
-                FileName = "powershell.exe",
+                FileName = psExe,
                 Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + script +
                             "\" -NoBrowser -Port " + port +
                             " -Engine \"" + engine + "\"" +
