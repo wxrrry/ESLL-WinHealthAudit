@@ -138,19 +138,41 @@ function Get-LiveTelemetry {
 
     $gpuInfo = $null
     try {
-        $nv = Get-Command 'nvidia-smi.exe' -ErrorAction SilentlyContinue
-        if ($nv) {
-            $out = & $nv.Source --query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw --format=csv,noheader,nounits 2>$null | Select-Object -First 1
+        # Find nvidia-smi.exe via multiple paths (Get-Command may miss it in job context)
+        $nvPaths = @(
+            'nvidia-smi.exe',
+            "$env:SystemRoot\System32\nvidia-smi.exe",
+            'C:\Windows\System32\nvidia-smi.exe',
+            'C:\Program Files\NVIDIA Corporation\NVSMI\nvidia-smi.exe',
+            'C:\Program Files\NVIDIA Corporation\nvidia-smi.exe'
+        )
+        $nvExe = $null
+        foreach ($candidate in $nvPaths) {
+            try {
+                if ($candidate -notmatch '\\') {
+                    $found = Get-Command $candidate -ErrorAction SilentlyContinue
+                    if ($found) { $nvExe = $found.Source; break }
+                } elseif (Test-Path $candidate) {
+                    $nvExe = $candidate; break
+                }
+            } catch { }
+        }
+        if ($nvExe) {
+            $out = & $nvExe --query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw --format=csv,noheader,nounits 2>$null | Select-Object -First 1
             if ($out) {
                 $p = $out -split ','
                 if ($p.Count -ge 6) {
+                    $loadVal  = $p[1].Trim(); if ($loadVal  -match '^\d') { $loadVal  = [int][double]$loadVal  } else { $loadVal  = $null }
+                    $tempVal  = $p[2].Trim(); if ($tempVal  -match '^\d') { $tempVal  = [int][double]$tempVal  } else { $tempVal  = $null }
+                    $usedVal  = $p[3].Trim(); if ($usedVal  -match '^\d') { $usedVal  = [int][double]$usedVal  } else { $usedVal  = $null }
+                    $totalVal = $p[4].Trim(); if ($totalVal -match '^\d') { $totalVal = [int][double]$totalVal } else { $totalVal = $null }
                     $gpuInfo = [pscustomobject]@{
-                        name = $p[0].Trim()
-                        load = [int]$p[1].Trim()
-                        tempC = [int]$p[2].Trim()
-                        vramUsedMB = [int]$p[3].Trim()
-                        vramTotalMB = [int]$p[4].Trim()
-                        powerW = $p[5].Trim()
+                        name       = $p[0].Trim()
+                        load       = $loadVal
+                        tempC      = $tempVal
+                        vramUsedMB = $usedVal
+                        vramTotalMB= $totalVal
+                        powerW     = $p[5].Trim()
                     }
                 }
             }
