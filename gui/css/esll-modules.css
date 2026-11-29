@@ -526,26 +526,35 @@
 .wha-modal::-webkit-scrollbar { width: 6px; }
 .wha-modal::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); }
 
-/* Settings Panel -> Centered Modal */
+/* Settings Panel -> Popover attached to right Settings button */
 #settings-panel.panel {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  right: auto;
-  width: min(680px, calc(100vw - 48px));
-  height: fit-content;
-  max-height: 85vh;
+  position: absolute;
+  top: 42px;
+  right: 0;
+  left: auto;
+  bottom: auto;
+  inset: auto;
+  margin: 0;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 72px);
   overflow-y: auto;
-  padding: 26px 28px;
-  border-radius: 16px;
-  background: #080808;
-  border: 1px solid rgba(255,255,255,.2);
-  box-shadow: 0 24px 80px rgba(0,0,0,.92);
-  z-index: 35;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: rgba(10, 10, 10, .97);
+  border: 1px solid var(--hair);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .85);
+  backdrop-filter: blur(16px);
+  z-index: 50;
+  display: none;
 }
 #settings-panel.panel.open {
   display: block;
-  animation: whaModalIn .18s cubic-bezier(.22, 1, .36, 1) both;
+  animation: whaDropdownIn .16s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes whaDropdownIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 #settings-panel h3 {
   font-size: 13px;
@@ -554,6 +563,69 @@
   padding-bottom: 12px;
   border-bottom: 1px solid var(--hair);
   margin-bottom: 16px;
+}
+
+/* Peripherals Widget */
+.bento-periph-card {
+  padding: 16px 18px;
+}
+.periph-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 1024px) {
+  .periph-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .periph-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.periph-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: all .16s ease;
+}
+.periph-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+}
+.periph-icon {
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--hair);
+  flex-shrink: 0;
+}
+.periph-label {
+  font-size: 10.5px;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin-bottom: 2px;
+}
+.periph-val {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Toast Notification */

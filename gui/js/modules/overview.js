@@ -40,6 +40,7 @@
     const gpu0 = (ov.gpus || [])[0] || {};
     const gpuTel = tel.gpu || {};
     const dispText = (ov.displays || []).map(d => `${d.width}×${d.height}`).join(' · ') || '—';
+    const periph = ov.peripherals || { headphones: '—', microphone: '—', mouse: '—', keyboard: '—' };
 
     root.innerHTML = `
       <div class="bento-hero">
@@ -129,6 +130,47 @@
               <h4>${t('System', 'Система')}</h4>
               <div class="bento-cname">${esc(ov.os.split('(')[0])}</div>
               <div class="esll-meta">${t('Uptime', 'Аптайм')}: ${ov.uptimeHours} ${t('h', 'ч')}</div>
+            </div>
+          </div>
+
+          <!-- Peripherals Bento Card -->
+          <div class="esll-card bento-periph-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <h4 style="margin:0">${t('Peripherals', 'Периферия')}</h4>
+                <span class="badge" style="font-size:10px">${t('Connected', 'Подключено')}</span>
+              </div>
+              <span class="pill small" style="cursor:pointer;font-size:11px;padding:0 10px;height:24px;line-height:22px" onclick="WHA.switchModule('tester')">${t('Device Tester', 'Тестер')} ›</span>
+            </div>
+            <div class="periph-grid">
+              <div class="periph-item" title="${esc(periph.headphones)}" onclick="WHA.switchModule('tester')">
+                <div class="periph-icon">🎧</div>
+                <div style="min-width:0;flex:1">
+                  <div class="periph-label">${t('Headphones', 'Наушники')}</div>
+                  <div class="periph-val mono">${esc(periph.headphones)}</div>
+                </div>
+              </div>
+              <div class="periph-item" title="${esc(periph.microphone)}" onclick="WHA.switchModule('tester')">
+                <div class="periph-icon">🎙️</div>
+                <div style="min-width:0;flex:1">
+                  <div class="periph-label">${t('Microphone', 'Микрофон')}</div>
+                  <div class="periph-val mono">${esc(periph.microphone)}</div>
+                </div>
+              </div>
+              <div class="periph-item" title="${esc(periph.mouse)}" onclick="WHA.switchModule('tester')">
+                <div class="periph-icon">🖱️</div>
+                <div style="min-width:0;flex:1">
+                  <div class="periph-label">${t('Mouse', 'Мышка')}</div>
+                  <div class="periph-val mono">${esc(periph.mouse)}</div>
+                </div>
+              </div>
+              <div class="periph-item" title="${esc(periph.keyboard)}" onclick="WHA.switchModule('tester')">
+                <div class="periph-icon">⌨️</div>
+                <div style="min-width:0;flex:1">
+                  <div class="periph-label">${t('Keyboard', 'Клавиатура')}</div>
+                  <div class="periph-val mono">${esc(periph.keyboard)}</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -454,41 +454,42 @@
         <div class="settings-wrap">
           <button class="pill" id="settings-btn" data-i18n="btn.settings">Settings</button>
           <div class="panel" id="settings-panel">
-            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:12px;margin-bottom:16px">
-              <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-              <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent">v2.1.3 · ESLL</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:14px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
+                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.1.4 · ESLL</button>
+              </div>
+              <button class="pill small" id="set-close-x" style="padding:0 8px;height:24px;line-height:22px">✕</button>
             </div>
-            <div class="grid-2" style="gap:20px">
-              <div>
-                <div class="set-row">
-                  <label data-i18n="set.lang">Language</label>
-                  <div class="seg" id="seg-lang">
-                    <button data-lang="en">EN</button>
-                    <button data-lang="ru">RU</button>
-                  </div>
-                </div>
-
-                <div class="set-row" style="display:block">
-                  <label data-i18n="set.rerun">Auto-repeat</label>
-                  <div class="seg" id="seg-rerun">
-                    <button data-rerun="0" data-i18n="rerun.off">off</button>
-                    <button data-rerun="1" data-i18n="rerun.h1">1 h</button>
-                    <button data-rerun="4" data-i18n="rerun.h4">4 h</button>
-                    <button data-rerun="12" data-i18n="rerun.h12">12 h</button>
-                  </div>
-                  <span class="hintline" data-i18n="set.rerun.hint">Runs the audit again automatically while the window is open.</span>
-                </div>
-
-                <div class="set-row" style="display:block">
-                  <label data-i18n="set.folder">Reports folder</label>
-                  <div class="folder-row">
-                    <input type="text" id="set-out" data-i18n-ph="set.folder.ph" placeholder="default: %LOCALAPPDATA%\WinHealthAudit\reports">
-                    <button class="pill small" id="set-open-folder" data-i18n="set.openfolder">Open</button>
-                  </div>
+            <div>
+              <div class="set-row">
+                <label data-i18n="set.lang">Language</label>
+                <div class="seg" id="seg-lang">
+                  <button data-lang="en">EN</button>
+                  <button data-lang="ru">RU</button>
                 </div>
               </div>
 
-              <div>
+              <div class="set-row" style="display:block">
+                <label data-i18n="set.rerun">Auto-repeat</label>
+                <div class="seg" id="seg-rerun">
+                  <button data-rerun="0" data-i18n="rerun.off">off</button>
+                  <button data-rerun="1" data-i18n="rerun.h1">1 h</button>
+                  <button data-rerun="4" data-i18n="rerun.h4">4 h</button>
+                  <button data-rerun="12" data-i18n="rerun.h12">12 h</button>
+                </div>
+                <span class="hintline" data-i18n="set.rerun.hint">Runs the audit again automatically while the window is open.</span>
+              </div>
+
+              <div class="set-row" style="display:block">
+                <label data-i18n="set.folder">Reports folder</label>
+                <div class="folder-row">
+                  <input type="text" id="set-out" data-i18n-ph="set.folder.ph" placeholder="default: %LOCALAPPDATA%\WinHealthAudit\reports">
+                  <button class="pill small" id="set-open-folder" data-i18n="set.openfolder">Open</button>
+                </div>
+              </div>
+
+              <div style="padding-top:10px;border-top:1px solid rgba(255,255,255,.07)">
                 <label class="check">
                   <input type="checkbox" id="set-autorun">
                   <span><span data-i18n="set.autorun">Run audit when the window opens</span>
@@ -512,16 +513,16 @@
                   <span><span data-i18n="set.sounds">UI sound effects</span>
                     <span class="hintline" data-i18n="set.sounds.hint">Subtle audio feedback on clicks and scans.</span></span>
                 </label>
+              </div>
 
-                <div class="set-row" style="display:block" id="hidden-row">
-                  <label data-i18n="set.hidden">Hidden findings</label>
-                  <div class="hidden-list" id="hidden-list"></div>
-                  <button class="pill small" id="hidden-clear" data-i18n="btn.restore">Show all</button>
-                </div>
+              <div class="set-row" style="display:block" id="hidden-row">
+                <label data-i18n="set.hidden">Hidden findings</label>
+                <div class="hidden-list" id="hidden-list"></div>
+                <button class="pill small" id="hidden-clear" data-i18n="btn.restore">Show all</button>
+              </div>
 
-                <div class="panel-actions">
-                  <button class="pill small" id="set-tutorial" data-i18n="set.tutorial">Show tutorial</button>
-                </div>
+              <div class="panel-actions" style="margin-top:14px;border-top:1px solid rgba(255,255,255,.07);padding-top:12px">
+                <button class="pill small" id="set-tutorial" data-i18n="set.tutorial">Show tutorial</button>
               </div>
             </div>
           </div>
@@ -538,7 +539,7 @@
           </div>
         </div>
 
-        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.3 (History & updates)">v2.1.3</button>
+        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.4 (History & updates)">v2.1.4</button>
       </div>
     </header>
 
@@ -1611,7 +1612,7 @@
       if (params.get("splash") === "1") return;   // screenshot hook: keep the splash
       document.getElementById("splash").classList.add("gone");
       if (params.get("tutorial") === "1") showIntro(true);
-      else if (params.get("nointro") !== "1" && localStorage.getItem("wha_intro") !== "v1") showIntro(false);
+      else if (params.get("nointro") !== "1" && localStorage.getItem("wha_intro") !== "v1" && !localStorage.getItem("wha_seen_version")) showIntro(false);
       else maybeAutoRun();
     }, Math.max(0, 700 - (Date.now() - firstStateAt)));
   }
@@ -1758,6 +1759,12 @@
     event.stopPropagation();
     daysMenu.classList.remove("open");
     settingsPanel.classList.toggle("open");
+  };
+
+  const setCloseX = document.getElementById("set-close-x");
+  if (setCloseX) setCloseX.onclick = (e) => {
+    e.stopPropagation();
+    settingsPanel.classList.remove("open");
   };
 
   settingsPanel.addEventListener("click", event => event.stopPropagation());
@@ -2066,6 +2073,87 @@
     };
   }
 
+  function getBuiltinReleaseNotes() {
+    return [
+      {
+        tag: "v2.1.4",
+        version: "2.1.4",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.1.4
+
+## What's New
+- **Peripherals on Overview**: Live detection and display of connected Headphones, Microphone, Mouse, and Keyboard with exact model names directly on the Home screen.
+- **Floating Popover Settings**: Settings panel is now a compact popover dropdown directly attached to the Settings button in the top right, with full controls and close button \`✕\`.
+- **Dedicated "What's New" Welcome Window**: Clear update and first-launch window highlighting the specific additions for the installed version, with one-click access to the full Release History.
+- **Embedded Release History Fallback**: Release history viewer is guaranteed to always render full release notes even in offline or portable mode.
+
+<details>
+<summary>Русская версия</summary>
+
+## Что нового в v2.1.4
+- **Периферия на главной**: Отображение подключённых наушников, микрофона, мышки и клавиатуры с их точными названиями прямо на главной странице.
+- **Всплывающая панель настроек**: Настройки открываются аккуратным выпадающим окном справа от кнопки «Settings» с кнопкой закрытия \`✕\`.
+- **Окно «Что нового» при установке и обновлении**: Показывает список изменений конкретной версии и позволяет открыть полную историю релизов по клику на версию.
+- **Встроенная история версий**: История изменений всегда заполнена и открывается мгновенно, даже без интернета.
+
+</details>`
+      },
+      {
+        tag: "v2.1.3",
+        version: "2.1.3",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.1.3
+
+## What's New
+- **Multi-Drive Programs & Games Hub**: Programs Hub discovers applications and games across ALL drives (\`C:\`, \`D:\`, \`E:\`, \`F:\`, \`G:\`, \`J:\`...), including Steam, Epic Games, and standalone games.
+- **Fast Interactive Storage Checker**: Complete rewrite of directory space analyzer with real-time folder progress logging, fast Treemap bars, and subfolder drill-down.
+- **Rich Markdown Release Notes**: Update notifications render clean, formatted Markdown.
+- **Installer Logo Fix**: Memory-safe bitmap initialization in \`WinHealthAudit-Setup.exe\`.`
+      },
+      {
+        tag: "v2.1.2",
+        version: "2.1.2",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.1.2
+
+## What's New
+- **Header Version Pill**: Added explicit version pill in the top-right corner with instant update checking.
+- **Sysnative & 64-bit PowerShell Fix**: Launcher uses native 64-bit PowerShell (\`Sysnative\`).
+- **GPU Telemetry Fix**: Accurate reporting for NVIDIA GPU load, temperature, and true VRAM (12 GB+ on RTX 5070).`
+      },
+      {
+        tag: "v2.1.1",
+        version: "2.1.1",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.1.1
+
+## What's New
+- **RTX 50-Series & Multi-Vendor GPU Monitoring**: Real-time telemetry via \`nvidia-smi\` with DXGI/WMI fallbacks.
+- **Instant Pre-Warm Cache**: Background cache warmer on startup loads all modules instantly.
+- **Direct GitHub Update Flow**: In-app updater checks releases with one-click installer download.`
+      },
+      {
+        tag: "v2.1.0",
+        version: "2.1.0",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.1.0
+
+## What's New
+- **8 Dedicated Modules**: Overview, Audit, Monitor, Drivers, Programs, Storage, Optimizer, Privacy, Benchmark.
+- **ESLL Studio Design**: Pure monochrome black-and-white theme.`
+      },
+      {
+        tag: "v2.0.0",
+        version: "2.0.0",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.0.0
+
+Major architecture upgrade: WebView2 graphical UI, background PowerShell API server, live system monitoring, and complete diagnostics engine.`
+      },
+      {
+        tag: "v1.0.0",
+        version: "1.0.0",
+        notes: `# WinHealthAudit — v1.0.0
+
+First public release: a read-only Windows health report in one executable — nine checks, markdown output, EN/RU interface.`
+      }
+    ];
+  }
+
   // Release History & What's New modal
   async function showReleaseHistoryModal(targetVer) {
     const old = document.getElementById("wha-history-modal");
@@ -2076,13 +2164,13 @@
     back.className = "wha-modal-back";
 
     back.innerHTML = `
-      <div class="wha-modal" style="max-width:680px;width:100%">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <div class="wha-modal" style="max-width:720px;width:100%">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid var(--hair);padding-bottom:12px">
           <div>
-            <div style="font-size:18px;font-weight:400;margin-bottom:2px">${isRu ? "История версий и изменений" : "Release History & Changelog"}</div>
+            <div style="font-size:17px;font-weight:500;margin-bottom:2px">${isRu ? "История версий и изменений" : "Release History & Changelog"}</div>
             <div class="esll-meta">${isRu ? "Все обновления WinHealthAudit \\\\ ESLL" : "All updates for WinHealthAudit \\\\ ESLL"}</div>
           </div>
-          <button class="pill small" id="rhm-close">✕</button>
+          <button class="pill small" id="rhm-close" style="padding:0 8px;height:24px;line-height:22px">✕</button>
         </div>
         <div id="rhm-body" style="min-height:220px;display:flex;align-items:center;justify-content:center"><div class="spinner"></div></div>
       </div>
@@ -2092,57 +2180,128 @@
     back.onclick = (e) => { if (e.target === back) back.remove(); };
     back.querySelector("#rhm-close").onclick = () => back.remove();
 
+    let items = [];
+    let currentVer = "2.1.4";
+    try {
+      const data = await fetch("/api/release-history").then(r => r.json());
+      if (data && data.items && data.items.length) {
+        items = data.items;
+        if (data.current) currentVer = data.current;
+      }
+    } catch (e) { }
+
+    if (!items || !items.length) {
+      items = getBuiltinReleaseNotes();
+    }
+
+    let activeVer = targetVer || items[0].version;
+    const renderContent = (ver) => {
+      activeVer = ver;
+      const curItem = items.find(x => x.version === ver) || items[0];
+      const rawNotes = typeof curItem.notes === "string" ? curItem.notes : ((curItem.notes && curItem.notes.value) || "");
+      back.querySelector("#rhm-body").innerHTML = `
+        <div style="display:grid;grid-template-columns:140px 1fr;gap:16px;width:100%">
+          <div style="display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--hair);padding-right:12px;max-height:380px;overflow-y:auto">
+            ${items.map(it => `
+              <button class="subtab ${it.version === activeVer ? "active" : ""}" data-ver="${it.version}" style="text-align:left;width:100%;margin:0;padding:6px 10px;font-size:12px;border-radius:6px">
+                v${it.version} ${it.version === currentVer ? '<span class="badge" style="margin-left:4px;font-size:9.5px">current</span>' : ''}
+              </button>
+            `).join('')}
+          </div>
+          <div style="max-height:380px;overflow-y:auto;padding-right:6px">
+            <div style="font-size:13px;line-height:1.55">${renderMarkdown(rawNotes)}</div>
+          </div>
+        </div>
+        <div class="mod-actions" style="margin-top:16px;justify-content:space-between;border-top:1px solid var(--hair);padding-top:12px">
+          <button class="pill small" id="rhm-check">${isRu ? "Проверить обновления на GitHub" : "Check for Updates"}</button>
+          <button class="pill small solid" id="rhm-done">${isRu ? "Закрыть" : "Close"}</button>
+        </div>
+      `;
+
+      back.querySelectorAll("[data-ver]").forEach(btn => {
+        btn.onclick = () => renderContent(btn.getAttribute("data-ver"));
+      });
+      back.querySelector("#rhm-done").onclick = () => back.remove();
+      back.querySelector("#rhm-check").onclick = () => { back.remove(); checkAppUpdate(true); };
+    };
+    renderContent(activeVer);
+  }
+
+  async function showWhatsNewModal(ver) {
+    const isRu = (window.WHA_LANG === "ru");
+    const currentVer = ver || "2.1.4";
+    let notes = "";
+
     try {
       const data = await fetch("/api/release-history").then(r => r.json());
       const items = (data && data.items) || [];
-      if (!items.length) {
-        back.querySelector("#rhm-body").innerHTML = `<div class="esll-card">${isRu ? "Нет сохраненных описаний версий" : "No release notes found"}</div>`;
-        return;
+      const item = items.find(x => x.version === currentVer);
+      if (item && item.notes) {
+        notes = typeof item.notes === "string" ? item.notes : (item.notes.value || "");
       }
+    } catch (e) { }
 
-      let activeVer = targetVer || items[0].version;
-      const renderContent = (ver) => {
-        activeVer = ver;
-        const curItem = items.find(x => x.version === ver) || items[0];
-        back.querySelector("#rhm-body").innerHTML = `
-          <div style="display:grid;grid-template-columns:140px 1fr;gap:16px;width:100%">
-            <div style="display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--hair);padding-right:12px;max-height:360px;overflow-y:auto">
-              ${items.map(it => `
-                <button class="subtab ${it.version === activeVer ? "active" : ""}" data-ver="${it.version}" style="text-align:left;width:100%;margin:0;padding:6px 10px;font-size:12px">
-                  v${it.version} ${it.version === data.current ? '<span class="badge" style="margin-left:4px">current</span>' : ''}
-                </button>
-              `).join('')}
-            </div>
-            <div style="max-height:360px;overflow-y:auto;padding-right:6px">
-              <div style="font-size:13px;line-height:1.5">${renderMarkdown(curItem.notes)}</div>
-            </div>
-          </div>
-          <div class="mod-actions" style="margin-top:16px;justify-content:space-between">
-            <button class="pill small" id="rhm-check">${isRu ? "Проверить обновления на GitHub" : "Check for Updates"}</button>
-            <button class="pill small solid" id="rhm-done">${isRu ? "Закрыть" : "Close"}</button>
-          </div>
-        `;
-
-        back.querySelectorAll("[data-ver]").forEach(btn => {
-          btn.onclick = () => renderContent(btn.getAttribute("data-ver"));
-        });
-        back.querySelector("#rhm-done").onclick = () => back.remove();
-        back.querySelector("#rhm-check").onclick = () => { back.remove(); checkAppUpdate(true); };
-      };
-      renderContent(activeVer);
-    } catch (e) {
-      back.querySelector("#rhm-body").innerHTML = `<div class="esll-card">Failed to load release notes: ${e}</div>`;
+    if (!notes) {
+      const builtin = getBuiltinReleaseNotes().find(x => x.version === currentVer) || getBuiltinReleaseNotes()[0];
+      notes = builtin.notes;
     }
+
+    const old = document.getElementById("wha-whatsnew-modal");
+    if (old) old.remove();
+
+    const back = document.createElement("div");
+    back.id = "wha-whatsnew-modal";
+    back.className = "wha-modal-back";
+    back.innerHTML = `
+      <div class="wha-modal" style="max-width:620px;width:100%">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;border-bottom:1px solid var(--hair);padding-bottom:12px">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+              <span class="badge" id="wnm-ver-badge" style="cursor:pointer;background:rgba(255,255,255,.08);color:#fff;font-size:12px;padding:2px 8px" title="${isRu ? "Открыть историю всех версий" : "View full release history"}">v${currentVer}</span>
+              <span style="font-size:16px;font-weight:500;letter-spacing:.3px">${isRu ? "Что нового в этой версии" : "What's New in this Version"}</span>
+            </div>
+            <div class="esll-meta">${isRu ? "Обновление WinHealthAudit \\\\ ESLL готово к работе" : "WinHealthAudit \\\\ ESLL is ready"}</div>
+          </div>
+          <button class="pill small" id="wnm-close" style="padding:0 8px;height:24px;line-height:22px">✕</button>
+        </div>
+        <div style="max-height:380px;overflow-y:auto;padding-right:6px;font-size:13px;line-height:1.55">
+          ${renderMarkdown(notes)}
+        </div>
+        <div class="mod-actions" style="margin-top:16px;justify-content:space-between;border-top:1px solid var(--hair);padding-top:12px">
+          <button class="pill small" id="wnm-history">${isRu ? "История всех версий" : "Full Changelog"}</button>
+          <button class="pill small solid" id="wnm-ok">${isRu ? "Понятно" : "Got it"}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(back);
+
+    const closeModal = () => {
+      back.remove();
+      maybeAutoRun();
+    };
+
+    back.onclick = (e) => { if (e.target === back) closeModal(); };
+    back.querySelector("#wnm-close").onclick = closeModal;
+    back.querySelector("#wnm-ok").onclick = closeModal;
+    back.querySelector("#wnm-ver-badge").onclick = () => {
+      back.remove();
+      showReleaseHistoryModal(currentVer);
+    };
+    back.querySelector("#wnm-history").onclick = () => {
+      back.remove();
+      showReleaseHistoryModal(currentVer);
+    };
   }
 
   // Automatic "What's New in this version" after install or update
   async function checkWhatsNewPrompt() {
-    const currentVer = "2.1.3";
+    const currentVer = "2.1.4";
     const seenVer = localStorage.getItem("wha_seen_version");
     if (seenVer !== currentVer) {
       localStorage.setItem("wha_seen_version", currentVer);
+      localStorage.setItem("wha_intro", "v1");
       if (params.get("nointro") !== "1") {
-        setTimeout(() => showReleaseHistoryModal(currentVer), 1600);
+        setTimeout(() => showWhatsNewModal(currentVer), 600);
       }
     }
   }
@@ -2166,7 +2325,10 @@
   }
 
   const updBtn = document.getElementById("btn-check-upd");
-  if (updBtn) updBtn.onclick = () => showReleaseHistoryModal();
+  if (updBtn) updBtn.onclick = () => {
+    if (settingsPanel) settingsPanel.classList.remove("open");
+    showReleaseHistoryModal();
+  };
   const hdrVerPill = document.getElementById("hdr-ver-pill");
   if (hdrVerPill) hdrVerPill.onclick = () => showReleaseHistoryModal();
 

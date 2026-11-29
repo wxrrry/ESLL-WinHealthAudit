@@ -39,7 +39,7 @@ $lastPath     = Join-Path $settingsDir 'last-result.json'
 $historyDir   = Join-Path $settingsDir 'history'
 $historyPath  = Join-Path $settingsDir 'history.json'
 
-$script:appVersion    = '2.1.3'
+$script:appVersion    = '2.1.4'
 $script:githubRepo    = 'wxrrry/ESLL-WinHealthAudit'
 $script:updateCache   = $null
 $script:updateCacheAt = [datetime]::MinValue
@@ -60,7 +60,10 @@ function Compare-SemVer([string]$a, [string]$b) {
 function Get-ReleaseHistory {
     $notesDirs = @(
         (Join-Path $guiDir 'notes'),
-        (Join-Path $rootDir 'docs\release-notes')
+        (Join-Path $PSScriptRoot 'notes'),
+        (Join-Path $rootDir 'docs\release-notes'),
+        (Join-Path $env:LOCALAPPDATA 'WinHealthAudit\gui\notes'),
+        (Join-Path $env:LOCALAPPDATA 'WinHealthAudit\notes')
     )
     $dir = $notesDirs | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $dir) { return [pscustomobject]@{ ok = $true; current = $script:appVersion; items = @() } }
@@ -68,9 +71,10 @@ function Get-ReleaseHistory {
     $files = Get-ChildItem -LiteralPath $dir -Filter "v*.md" -ErrorAction SilentlyContinue
     $items = @()
     foreach ($f in $files) {
-        $tag = $f.BaseName
-        $ver = $tag.TrimStart('v', 'V')
-        $content = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+        $tag = [string]$f.BaseName
+        $ver = [string]$tag.TrimStart('v', 'V')
+        $raw = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+        $content = if ($null -ne $raw) { [string]$raw } else { '' }
         $items += [pscustomobject]@{
             tag     = $tag
             version = $ver
