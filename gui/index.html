@@ -457,7 +457,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:14px">
               <div style="display:flex;align-items:center;gap:8px">
                 <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.1.4 · ESLL</button>
+                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.1.5 · ESLL</button>
               </div>
               <button class="pill small" id="set-close-x" style="padding:0 8px;height:24px;line-height:22px">✕</button>
             </div>
@@ -539,7 +539,7 @@
           </div>
         </div>
 
-        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.4 (History & updates)">v2.1.4</button>
+        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.5 (History & updates)">v2.1.5</button>
       </div>
     </header>
 
@@ -1973,15 +1973,38 @@
   // Clean Markdown Renderer for Release Notes & Update Modals
   function renderMarkdown(md) {
     if (!md) return "";
+    let source = String(md);
+    const isRu = (window.WHA_LANG === "ru");
+
+    // Extract localized section if <details>...Русская версия...</details> is present
+    const ruMatch = source.match(/<details>\s*<summary>[^<]*Русская версия[^<]*<\/summary>([\s\S]*?)<\/details>/i);
+    if (ruMatch) {
+      if (isRu) {
+        const titleLine = (source.match(/^#\s+.+$/m) || [""])[0];
+        source = (titleLine ? titleLine + "\n\n" : "") + ruMatch[1].trim();
+      } else {
+        source = source.replace(/<details>\s*<summary>[^<]*Русская версия[^<]*<\/summary>[\s\S]*?<\/details>/i, "").trim();
+      }
+    }
+    // Strip any remaining raw <details>/<summary> HTML tags cleanly
+    source = source.replace(/<\/?(details|summary)[^>]*>/gi, "");
+
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-    const lines = md.split(/\r?\n/);
+    const lines = source.split(/\r?\n/);
     let html = "";
     let inList = false;
+    let inTable = false;
+
+    const closeAll = () => {
+      if (inList) { html += "</ul>"; inList = false; }
+      if (inTable) { html += "</tbody></table>"; inTable = false; }
+    };
 
     const formatInline = (s) => {
       let res = esc(s);
-      res = res.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#fff;font-weight:600">$1</strong>');
-      res = res.replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,.09);padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;font-size:12px;color:#fff">$1</code>');
+      res = res.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#fff;font-weight:500">$1</strong>');
+      res = res.replace(/\*([^*]+)\*/g, '<em style="color:rgba(255,255,255,.78)">$1</em>');
+      res = res.replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);padding:1px 6px;border-radius:4px;font-family:Consolas,monospace;font-size:11.5px;color:#fff">$1</code>');
       res = res.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:#fff;text-decoration:underline">$1</a>');
       return res;
     };
@@ -1989,33 +2012,55 @@
     for (let i = 0; i < lines.length; i++) {
       let line = lines[i].trim();
       if (!line) {
-        if (inList) { html += "</ul>"; inList = false; }
+        closeAll();
         continue;
       }
       if (line.startsWith("### ")) {
-        if (inList) { html += "</ul>"; inList = false; }
-        html += `<div style="font-size:13.5px;font-weight:600;color:#fff;margin:12px 0 4px">${formatInline(line.slice(4))}</div>`;
+        closeAll();
+        html += `<div style="font-size:13px;font-weight:600;color:#fff;margin:14px 0 6px;letter-spacing:.02em">${formatInline(line.slice(4))}</div>`;
         continue;
       }
       if (line.startsWith("## ")) {
-        if (inList) { html += "</ul>"; inList = false; }
-        html += `<div style="font-size:14.5px;font-weight:600;color:#fff;margin:14px 0 6px;border-bottom:1px solid var(--hair);padding-bottom:4px">${formatInline(line.slice(3))}</div>`;
+        closeAll();
+        html += `<div style="font-size:14px;font-weight:500;color:#fff;margin:16px 0 8px;border-bottom:1px solid var(--hair);padding-bottom:6px;letter-spacing:.02em">${formatInline(line.slice(3))}</div>`;
         continue;
       }
       if (line.startsWith("# ")) {
+        closeAll();
+        html += `<div style="font-size:17px;font-weight:400;color:#fff;margin:2px 0 10px;letter-spacing:-.01em">${formatInline(line.slice(2))}</div>`;
+        continue;
+      }
+      if (line.startsWith("> ")) {
+        closeAll();
+        html += `<div style="border-left:2px solid rgba(255,255,255,.35);padding:6px 12px;margin:8px 0;background:rgba(255,255,255,.03);border-radius:0 6px 6px 0;color:rgba(255,255,255,.78);font-size:12.5px;line-height:1.55">${formatInline(line.slice(2))}</div>`;
+        continue;
+      }
+      if (line.startsWith("|") && line.endsWith("|")) {
         if (inList) { html += "</ul>"; inList = false; }
-        html += `<div style="font-size:16px;font-weight:600;color:#fff;margin:6px 0 8px">${formatInline(line.slice(2))}</div>`;
+        const cells = line.slice(1, -1).split("|").map(c => c.trim());
+        if (cells.every(c => /^[-:\s]+$/.test(c))) continue;
+        if (!inTable) {
+          html += `<table style="width:100%;border-collapse:collapse;margin:10px 0;font-size:12px"><thead><tr>`;
+          cells.forEach(c => { html += `<th style="text-align:left;padding:6px 10px;border-bottom:1px solid var(--hair);color:var(--dim);font-weight:500">${formatInline(c)}</th>`; });
+          html += `</tr></thead><tbody>`;
+          inTable = true;
+        } else {
+          html += `<tr>`;
+          cells.forEach(c => { html += `<td style="padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.05);color:rgba(255,255,255,.82)">${formatInline(c)}</td>`; });
+          html += `</tr>`;
+        }
         continue;
       }
       if (line.startsWith("- ") || line.startsWith("* ")) {
-        if (!inList) { html += `<ul style="margin:4px 0 10px 18px;padding:0;list-style-type:square;color:rgba(255,255,255,.82)">`; inList = true; }
-        html += `<li style="margin:5px 0;line-height:1.5">${formatInline(line.slice(2))}</li>`;
+        if (inTable) { html += "</tbody></table>"; inTable = false; }
+        if (!inList) { html += `<ul style="margin:6px 0 12px 0;padding:0;list-style:none">`; inList = true; }
+        html += `<li style="position:relative;padding-left:16px;margin:7px 0;line-height:1.58;color:rgba(255,255,255,.82)"><span style="position:absolute;left:2px;top:8px;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.45)"></span>${formatInline(line.slice(2))}</li>`;
         continue;
       }
-      if (inList) { html += "</ul>"; inList = false; }
-      html += `<p style="margin:4px 0 8px;line-height:1.5;color:rgba(255,255,255,.82)">${formatInline(line)}</p>`;
+      closeAll();
+      html += `<p style="margin:6px 0 10px;line-height:1.6;color:rgba(255,255,255,.78)">${formatInline(line)}</p>`;
     }
-    if (inList) html += "</ul>";
+    closeAll();
     return html;
   }
 
@@ -2075,6 +2120,24 @@
 
   function getBuiltinReleaseNotes() {
     return [
+      {
+        tag: "v2.1.5",
+        version: "2.1.5",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.1.5
+
+## What's New
+- **Redesigned Release History & Changelog Modal**: Clean two-column layout with vertical version timeline, highlighted active version card, proper spacing, and aligned footer controls.
+- **Smart Localized Markdown Renderer**: Automatically displays release notes in your selected language (EN/RU) without raw \`<details>\` tags, plus clean support for tables, blockquotes, and bullet lists.
+
+<details>
+<summary>Русская версия</summary>
+
+## Что нового в v2.1.5
+- **Обновлённое окно «История версий и изменений»**: Аккуратная двухколоночная компоновка с боковым списком версий, карточкой выбранного релиза, чистыми отступами и выровненными кнопками.
+- **Локализованный Markdown-рендер**: Автоматически показывает описание на языке интерфейса (RU/EN) без лишних HTML-тегов \`<details>\`, с поддержкой таблиц, цитат и аккуратных списков.
+
+</details>`
+      },
       {
         tag: "v2.1.4",
         version: "2.1.4",
@@ -2164,15 +2227,15 @@ First public release: a read-only Windows health report in one executable — ni
     back.className = "wha-modal-back";
 
     back.innerHTML = `
-      <div class="wha-modal" style="max-width:720px;width:100%">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid var(--hair);padding-bottom:12px">
+      <div class="wha-modal" style="max-width:820px;width:calc(100vw - 40px);padding:22px 24px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;border-bottom:1px solid var(--hair);padding-bottom:14px">
           <div>
-            <div style="font-size:17px;font-weight:500;margin-bottom:2px">${isRu ? "История версий и изменений" : "Release History & Changelog"}</div>
+            <div style="font-size:18px;font-weight:500;letter-spacing:.2px;margin-bottom:3px">${isRu ? "История версий и изменений" : "Release History & Changelog"}</div>
             <div class="esll-meta">${isRu ? "Все обновления WinHealthAudit \\\\ ESLL" : "All updates for WinHealthAudit \\\\ ESLL"}</div>
           </div>
-          <button class="pill small" id="rhm-close" style="padding:0 8px;height:24px;line-height:22px">✕</button>
+          <button class="pill small" id="rhm-close" style="padding:0 10px;height:28px;line-height:26px">✕</button>
         </div>
-        <div id="rhm-body" style="min-height:220px;display:flex;align-items:center;justify-content:center"><div class="spinner"></div></div>
+        <div id="rhm-body" style="min-height:260px;display:flex;align-items:center;justify-content:center"><div class="spinner"></div></div>
       </div>
     `;
     document.body.appendChild(back);
@@ -2181,7 +2244,7 @@ First public release: a read-only Windows health report in one executable — ni
     back.querySelector("#rhm-close").onclick = () => back.remove();
 
     let items = [];
-    let currentVer = "2.1.4";
+    let currentVer = "2.1.5";
     try {
       const data = await fetch("/api/release-history").then(r => r.json());
       if (data && data.items && data.items.length) {
@@ -2195,41 +2258,56 @@ First public release: a read-only Windows health report in one executable — ni
     }
 
     let activeVer = targetVer || items[0].version;
+    const bodyEl = back.querySelector("#rhm-body");
     const renderContent = (ver) => {
       activeVer = ver;
       const curItem = items.find(x => x.version === ver) || items[0];
       const rawNotes = typeof curItem.notes === "string" ? curItem.notes : ((curItem.notes && curItem.notes.value) || "");
-      back.querySelector("#rhm-body").innerHTML = `
-        <div style="display:grid;grid-template-columns:140px 1fr;gap:16px;width:100%">
-          <div style="display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--hair);padding-right:12px;max-height:380px;overflow-y:auto">
-            ${items.map(it => `
-              <button class="subtab ${it.version === activeVer ? "active" : ""}" data-ver="${it.version}" style="text-align:left;width:100%;margin:0;padding:6px 10px;font-size:12px;border-radius:6px">
-                v${it.version} ${it.version === currentVer ? '<span class="badge" style="margin-left:4px;font-size:9.5px">current</span>' : ''}
-              </button>
-            `).join('')}
+      const isCurr = curItem.version === currentVer;
+      bodyEl.style.display = "block";
+      bodyEl.innerHTML = `
+        <div style="display:grid;grid-template-columns:180px 1fr;gap:18px;width:100%;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--hair);padding-right:14px;max-height:420px;overflow-y:auto">
+            ${items.map(it => {
+              const active = it.version === activeVer;
+              const curr = it.version === currentVer;
+              return `
+                <button data-ver="${it.version}" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 11px;font-size:12.5px;border-radius:8px;cursor:pointer;text-align:left;border:1px solid ${active ? "rgba(255,255,255,.22)" : "transparent"};background:${active ? "rgba(255,255,255,.08)" : "transparent"};color:${active ? "#fff" : "var(--dim)"};font-weight:${active ? "500" : "400"};transition:all .14s ease">
+                  <span class="mono">v${it.version}</span>
+                  ${curr ? `<span style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;letter-spacing:.04em">${isRu ? "текущая" : "current"}</span>` : ''}
+                </button>
+              `;
+            }).join('')}
           </div>
-          <div style="max-height:380px;overflow-y:auto;padding-right:6px">
-            <div style="font-size:13px;line-height:1.55">${renderMarkdown(rawNotes)}</div>
+          <div style="max-height:420px;overflow-y:auto;background:rgba(255,255,255,.02);border:1px solid var(--hair);border-radius:12px;padding:18px 22px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--hair)">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="badge mono" style="background:rgba(255,255,255,.1);color:#fff;font-size:12px;padding:3px 9px">v${curItem.version}</span>
+                ${isCurr ? `<span style="font-size:11px;color:var(--dim)">${isRu ? "Установлена на этом ПК" : "Installed on this PC"}</span>` : ''}
+              </div>
+              <span class="esll-meta">WinHealthAudit \\\\ ESLL</span>
+            </div>
+            <div style="font-size:13px;line-height:1.6">${renderMarkdown(rawNotes)}</div>
           </div>
         </div>
-        <div class="mod-actions" style="margin-top:16px;justify-content:space-between;border-top:1px solid var(--hair);padding-top:12px">
+        <div class="mod-actions" style="margin-top:18px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--hair);padding-top:14px">
           <button class="pill small" id="rhm-check">${isRu ? "Проверить обновления на GitHub" : "Check for Updates"}</button>
           <button class="pill small solid" id="rhm-done">${isRu ? "Закрыть" : "Close"}</button>
         </div>
       `;
 
-      back.querySelectorAll("[data-ver]").forEach(btn => {
+      bodyEl.querySelectorAll("[data-ver]").forEach(btn => {
         btn.onclick = () => renderContent(btn.getAttribute("data-ver"));
       });
-      back.querySelector("#rhm-done").onclick = () => back.remove();
-      back.querySelector("#rhm-check").onclick = () => { back.remove(); checkAppUpdate(true); };
+      bodyEl.querySelector("#rhm-done").onclick = () => back.remove();
+      bodyEl.querySelector("#rhm-check").onclick = () => { back.remove(); checkAppUpdate(true); };
     };
     renderContent(activeVer);
   }
 
   async function showWhatsNewModal(ver) {
     const isRu = (window.WHA_LANG === "ru");
-    const currentVer = ver || "2.1.4";
+    const currentVer = ver || "2.1.5";
     let notes = "";
 
     try {
@@ -2295,7 +2373,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   // Automatic "What's New in this version" after install or update
   async function checkWhatsNewPrompt() {
-    const currentVer = "2.1.4";
+    const currentVer = "2.1.5";
     const seenVer = localStorage.getItem("wha_seen_version");
     if (seenVer !== currentVer) {
       localStorage.setItem("wha_seen_version", currentVer);
