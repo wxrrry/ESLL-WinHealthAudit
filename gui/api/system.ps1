@@ -142,37 +142,61 @@ function Get-PeripheralsSummary {
         return $cleaned.Trim()
     }
 
-    # 1. Headphones / Audio Output (Endpoint {0.0.0.})
-    $outList = @($audioEndpoints | Where-Object { $_.InstanceId -match '\{0\.0\.0\.' } | ForEach-Object { $_.FriendlyName })
-    $headset = $outList | Where-Object { $_ -match 'Headset|Headphone|Earphone|Наушник|G435|AirPods|Buds|Gaming' } | Select-Object -First 1
-    if (-not $headset) {
-        $headset = $outList | Where-Object { $_ -notmatch 'Digital Output|NVIDIA High Definition|Realtek Digital' } | Select-Object -First 1
+    function Get-DevMeta($instId, $defaultBus) {
+        $drvVer = '—'; $drvProv = '—'; $bus = $defaultBus; $vidPid = ''
+        if ($instId) {
+            try {
+                $props = Get-PnpDeviceProperty -InstanceId $instId -KeyName 'DEVPKEY_Device_DriverVersion','DEVPKEY_Device_DriverProvider','DEVPKEY_Device_EnumeratorName' -ErrorAction SilentlyContinue
+                foreach ($p in $props) {
+                    if ($p.KeyName -eq 'DEVPKEY_Device_DriverVersion' -and $p.Data) { $drvVer = [string]$p.Data }
+                    elseif ($p.KeyName -eq 'DEVPKEY_Device_DriverProvider' -and $p.Data) { $drvProv = [string]$p.Data }
+                    elseif ($p.KeyName -eq 'DEVPKEY_Device_EnumeratorName' -and $p.Data) { $bus = [string]$p.Data }
+                }
+            } catch {}
+            if ($instId -match '(VID_[0-9A-F]{4}&PID_[0-9A-F]{4})') { $vidPid = $Matches[1] }
+        }
+        return [pscustomobject]@{
+            bus = $bus
+            driver = $drvVer
+            provider = $drvProv
+            hwid = $vidPid
+            status = 'OK'
+        }
     }
-    if (-not $headset -and $outList.Count -gt 0) { $headset = $outList[0] }
-    $headphonesName = Format-AudioName $headset
+
+    # 1. Headphones / Audio Output (Endpoint {0.0.0.})
+    $outObjs = @($audioEndpoints | Where-Object { $_.InstanceId -match '\{0\.0\.0\.' })
+    $headsetObj = $outObjs | Where-Object { $_.FriendlyName -match 'Headset|Headphone|Earphone|Наушник|G435|AirPods|Buds|Gaming' } | Select-Object -First 1
+    if (-not $headsetObj) {
+        $headsetObj = $outObjs | Where-Object { $_.FriendlyName -notmatch 'Digital Output|NVIDIA High Definition|Realtek Digital' } | Select-Object -First 1
+    }
+    if (-not $headsetObj -and $outObjs.Count -gt 0) { $headsetObj = $outObjs[0] }
+    $headphonesName = Format-AudioName ($headsetObj.FriendlyName)
+    $headphonesMeta = Get-DevMeta ($headsetObj.InstanceId) 'Audio Endpoint'
 
     # 2. Microphone / Audio Input (Endpoint {0.0.1.})
-    $inList = @($audioEndpoints | Where-Object { $_.InstanceId -match '\{0\.0\.1\.' } | ForEach-Object { $_.FriendlyName })
-    $mic = $inList | Where-Object { $_ -match 'fifine|Microphone|Микрофон|Mic|HyperX|Yeti|QuadCast|Razer' } | Select-Object -First 1
-    if (-not $mic -and $inList.Count -gt 0) { $mic = $inList[0] }
-    $micName = Format-AudioName $mic
+    $inObjs = @($audioEndpoints | Where-Object { $_.InstanceId -match '\{0\.0\.1\.' })
+    $micObj = $inObjs | Where-Object { $_.FriendlyName -match 'fifine|Microphone|Микрофон|Mic|HyperX|Yeti|QuadCast|Razer' } | Select-Object -First 1
+    if (-not $micObj -and $inObjs.Count -gt 0) { $micObj = $inObjs[0] }
+    $micName = Format-AudioName ($micObj.FriendlyName)
+    $micMeta = Get-DevMeta ($micObj.InstanceId) 'Audio Endpoint'
 
     # 3. Mouse & 4. Keyboard from USB / HID
     $pnpMice = @(Get-PnpDevice -Class 'Mouse' -Status OK -ErrorAction SilentlyContinue)
     $pnpKeys = @(Get-PnpDevice -Class 'Keyboard' -Status OK -ErrorAction SilentlyContinue)
 
-    function Get-BusDesc($id) {
+    function Get-BusDescAndId($id) {
         try {
             $d = (Get-PnpDeviceProperty -InstanceId $id -KeyName 'DEVPKEY_Device_BusReportedDeviceDesc' -ErrorAction SilentlyContinue).Data
-            if ($d) { return $d }
+            if ($d) { return [pscustomobject]@{ name = [string]$d; id = [string]$id } }
             $p = (Get-PnpDeviceProperty -InstanceId $id -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue).Data
             if ($p) {
                 $d = (Get-PnpDeviceProperty -InstanceId $p -KeyName 'DEVPKEY_Device_BusReportedDeviceDesc' -ErrorAction SilentlyContinue).Data
-                if ($d) { return $d }
+                if ($d) { return [pscustomobject]@{ name = [string]$d; id = [string]$p } }
                 $gp = (Get-PnpDeviceProperty -InstanceId $p -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue).Data
                 if ($gp) {
                     $d = (Get-PnpDeviceProperty -InstanceId $gp -KeyName 'DEVPKEY_Device_BusReportedDeviceDesc' -ErrorAction SilentlyContinue).Data
-                    if ($d) { return $d }
+                    if ($d) { return [pscustomobject]@{ name = [string]$d; id = [string]$gp } }
                 }
             }
         } catch {}
@@ -181,29 +205,39 @@ function Get-PeripheralsSummary {
 
     $allMice = @()
     foreach ($m in $pnpMice) {
-        $d = Get-BusDesc $m.InstanceId
-        if ($d -and $d -notin $allMice) { $allMice += $d }
+        $info = Get-BusDescAndId $m.InstanceId
+        if ($info -and ($allMice.name -notcontains $info.name)) { $allMice += $info }
     }
     $allKeys = @()
     foreach ($k in $pnpKeys) {
-        $d = Get-BusDesc $k.InstanceId
-        if ($d -and $d -notin $allKeys) { $allKeys += $d }
+        $info = Get-BusDescAndId $k.InstanceId
+        if ($info -and ($allKeys.name -notcontains $info.name)) { $allKeys += $info }
     }
 
-    $mouseName = $allMice | Where-Object { $_ -match 'Mouse|Мышь|Maya|Lamzu|Viper|DeathAdder|G Pro|Superlight|Aerox|Pulsar|Rival|Basilisk|Scimitar|Trackball|Touchpad|Receiver' } | Select-Object -First 1
-    if (-not $mouseName -and $allMice.Count -gt 0) { $mouseName = $allMice[0] }
+    $mouseObj = $allMice | Where-Object { $_.name -match 'Mouse|Мышь|Maya|Lamzu|Viper|DeathAdder|G Pro|Superlight|Aerox|Pulsar|Rival|Basilisk|Scimitar|Trackball|Touchpad|Receiver' } | Select-Object -First 1
+    if (-not $mouseObj -and $allMice.Count -gt 0) { $mouseObj = $allMice[0] }
+    $mouseName = if ($mouseObj) { $mouseObj.name } else { '' }
+    $mouseMeta = Get-DevMeta (if ($mouseObj) { $mouseObj.id } else { '' }) 'USB / HID'
 
-    $keyName = $allKeys | Where-Object { $_ -match 'Keyboard|Клавиатура|HERO|HE|Apex|BlackWidow|Huntsman|Ducky|Varmilo|Wooting|Akko|Epomaker|Keychron|RK|K\d\d|84|60|75|87|104' -and $_ -ne $mouseName } | Select-Object -First 1
-    if (-not $keyName) {
-        $keyName = $allKeys | Where-Object { $_ -ne $mouseName } | Select-Object -First 1
+    $keyObj = $allKeys | Where-Object { $_.name -match 'Keyboard|Клавиатура|HERO|HE|Apex|BlackWidow|Huntsman|Ducky|Varmilo|Wooting|Akko|Epomaker|Keychron|RK|K\d\d|84|60|75|87|104' -and $_.name -ne $mouseName } | Select-Object -First 1
+    if (-not $keyObj) {
+        $keyObj = $allKeys | Where-Object { $_.name -ne $mouseName } | Select-Object -First 1
     }
-    if (-not $keyName -and $allKeys.Count -gt 0) { $keyName = $allKeys[0] }
+    if (-not $keyObj -and $allKeys.Count -gt 0) { $keyObj = $allKeys[0] }
+    $keyName = if ($keyObj) { $keyObj.name } else { '' }
+    $keyMeta = Get-DevMeta (if ($keyObj) { $keyObj.id } else { '' }) 'USB / HID'
 
     return [pscustomobject]@{
         headphones = if ($headphonesName) { [string]$headphonesName } else { '—' }
         microphone = if ($micName) { [string]$micName } else { '—' }
         mouse      = if ($mouseName) { [string]$mouseName } else { '—' }
         keyboard   = if ($keyName) { [string]$keyName } else { '—' }
+        details    = [pscustomobject]@{
+            headphones = $headphonesMeta
+            microphone = $micMeta
+            mouse      = $mouseMeta
+            keyboard   = $keyMeta
+        }
     }
 }
 

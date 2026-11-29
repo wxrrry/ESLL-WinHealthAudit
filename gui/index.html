@@ -457,7 +457,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:14px">
               <div style="display:flex;align-items:center;gap:8px">
                 <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.1.5 · ESLL</button>
+                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.1.6 · ESLL</button>
               </div>
               <button class="pill small" id="set-close-x" style="padding:0 8px;height:24px;line-height:22px">✕</button>
             </div>
@@ -539,7 +539,7 @@
           </div>
         </div>
 
-        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.5 (History & updates)">v2.1.5</button>
+        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.6 (History & updates)">v2.1.6</button>
       </div>
     </header>
 
@@ -2121,6 +2121,22 @@
   function getBuiltinReleaseNotes() {
     return [
       {
+        tag: "v2.1.6",
+        version: "2.1.6",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.1.6
+
+## What's New
+- **Interactive Peripheral Device Cards**: Clicking on Headphones, Microphone, Mouse, or Keyboard in the Overview now opens a dedicated device card featuring a custom technical wireframe SVG illustration, bus/interface, driver version, driver provider, and Hardware ID.
+
+<details>
+<summary>Русская версия</summary>
+
+## Что нового в v2.1.6
+- **Карточки устройств периферии с иллюстрациями**: При нажатии на наушники, микрофон, мышку или клавиатуру на главной открывается стильная карточка устройства с отрисованным векторным изображением, интерфейсом подключения, версией и поставщиком драйвера, VID/PID и быстрым переходом в тестер.
+
+</details>`
+      },
+      {
         tag: "v2.1.5",
         version: "2.1.5",
         notes: `# WinHealthAudit \\\\ ESLL — v2.1.5
@@ -2244,7 +2260,7 @@ First public release: a read-only Windows health report in one executable — ni
     back.querySelector("#rhm-close").onclick = () => back.remove();
 
     let items = [];
-    let currentVer = "2.1.5";
+    let currentVer = "2.1.6";
     try {
       const data = await fetch("/api/release-history").then(r => r.json());
       if (data && data.items && data.items.length) {
@@ -2307,7 +2323,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   async function showWhatsNewModal(ver) {
     const isRu = (window.WHA_LANG === "ru");
-    const currentVer = ver || "2.1.5";
+    const currentVer = ver || "2.1.6";
     let notes = "";
 
     try {
@@ -2373,7 +2389,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   // Automatic "What's New in this version" after install or update
   async function checkWhatsNewPrompt() {
-    const currentVer = "2.1.5";
+    const currentVer = "2.1.6";
     const seenVer = localStorage.getItem("wha_seen_version");
     if (seenVer !== currentVer) {
       localStorage.setItem("wha_seen_version", currentVer);

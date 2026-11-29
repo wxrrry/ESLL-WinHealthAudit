@@ -143,28 +143,28 @@
               <span class="pill small" style="cursor:pointer;font-size:11px;padding:0 10px;height:24px;line-height:22px" onclick="WHA.switchModule('tester')">${t('Device Tester', 'Тестер')} ›</span>
             </div>
             <div class="periph-grid">
-              <div class="periph-item" title="${esc(periph.headphones)}" onclick="WHA.switchModule('tester')">
+              <div class="periph-item" title="${esc(periph.headphones)}" data-periph="headphones">
                 <div class="periph-icon">🎧</div>
                 <div style="min-width:0;flex:1">
                   <div class="periph-label">${t('Headphones', 'Наушники')}</div>
                   <div class="periph-val mono">${esc(periph.headphones)}</div>
                 </div>
               </div>
-              <div class="periph-item" title="${esc(periph.microphone)}" onclick="WHA.switchModule('tester')">
+              <div class="periph-item" title="${esc(periph.microphone)}" data-periph="microphone">
                 <div class="periph-icon">🎙️</div>
                 <div style="min-width:0;flex:1">
                   <div class="periph-label">${t('Microphone', 'Микрофон')}</div>
                   <div class="periph-val mono">${esc(periph.microphone)}</div>
                 </div>
               </div>
-              <div class="periph-item" title="${esc(periph.mouse)}" onclick="WHA.switchModule('tester')">
+              <div class="periph-item" title="${esc(periph.mouse)}" data-periph="mouse">
                 <div class="periph-icon">🖱️</div>
                 <div style="min-width:0;flex:1">
                   <div class="periph-label">${t('Mouse', 'Мышка')}</div>
                   <div class="periph-val mono">${esc(periph.mouse)}</div>
                 </div>
               </div>
-              <div class="periph-item" title="${esc(periph.keyboard)}" onclick="WHA.switchModule('tester')">
+              <div class="periph-item" title="${esc(periph.keyboard)}" data-periph="keyboard">
                 <div class="periph-icon">⌨️</div>
                 <div style="min-width:0;flex:1">
                   <div class="periph-label">${t('Keyboard', 'Клавиатура')}</div>
@@ -302,8 +302,68 @@
       modal.querySelector('#ovc-go').onclick = () => { modal.remove(); WHA.switchModule(goMod); };
     }
 
+    function openPeriphModal(kind) {
+      const old = document.getElementById('ov-periph-modal');
+      if (old) old.remove();
+
+      const titles = {
+        headphones: t('Headphones / Audio Output', 'Наушники / Аудиовыход'),
+        microphone: t('Microphone / Audio Input', 'Микрофон / Аудиовход'),
+        mouse: t('Mouse', 'Мышка'),
+        keyboard: t('Keyboard', 'Клавиатура')
+      };
+      const devName = periph[kind] || '—';
+      const meta = (periph.details && periph.details[kind]) || {};
+      const svgArt = art[kind] || art.audio || '';
+
+      const rows = [
+        [t('Model', 'Модель'), devName],
+        [t('Status', 'Статус'), meta.status === 'OK' ? t('Connected (OK)', 'Подключено (OK)') : (meta.status || 'OK')],
+        [t('Interface / Bus', 'Интерфейс / Шина'), meta.bus || 'USB / HID'],
+        [t('Driver Version', 'Версия драйвера'), meta.driver || '—'],
+        [t('Driver Provider', 'Поставщик драйвера'), meta.provider || '—']
+      ];
+      if (meta.hwid) rows.push([t('Hardware ID', 'Идентификатор (VID/PID)'), meta.hwid]);
+
+      const modal = document.createElement('div');
+      modal.id = 'ov-periph-modal';
+      modal.className = 'wha-modal-back';
+      modal.innerHTML = `
+        <div class="wha-modal" style="width:min(520px,calc(100vw - 32px));padding:22px 24px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <div>
+              <span class="badge" style="font-size:10px;margin-bottom:4px;display:inline-block">${esc(titles[kind] || kind)}</span>
+              <div style="font-size:18px;font-weight:400;color:#fff">${esc(devName)}</div>
+            </div>
+            <button class="pill small" id="ovp-close" style="padding:0 9px;height:26px;line-height:24px">✕</button>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.025);border:1px solid var(--hair);border-radius:12px;padding:18px 20px;margin-bottom:16px">
+            <div style="width:100%;max-width:240px;height:110px;display:flex;align-items:center;justify-content:center">
+              ${svgArt}
+            </div>
+          </div>
+
+          ${rows.map(r => `<div class="dline"><div class="dk">${esc(r[0])}</div><div class="dv mono">${esc(r[1])}</div></div>`).join('')}
+
+          <div class="mod-actions" style="margin-top:18px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--hair);padding-top:14px">
+            <button class="pill small" id="ovp-test">${t('Test Device', 'Тестировать в Тестере')}</button>
+            <button class="pill small solid" id="ovp-ok">${t('Close', 'Закрыть')}</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+      modal.querySelector('#ovp-close').onclick = () => modal.remove();
+      modal.querySelector('#ovp-ok').onclick = () => modal.remove();
+      modal.querySelector('#ovp-test').onclick = () => { modal.remove(); WHA.switchModule('tester'); };
+    }
+
     root.querySelectorAll('[data-comp]').forEach(el => {
       el.onclick = () => openCompModal(el.getAttribute('data-comp'));
+    });
+    root.querySelectorAll('[data-periph]').forEach(el => {
+      el.onclick = () => openPeriphModal(el.getAttribute('data-periph'));
     });
 
     function drawTrends() {

@@ -12,7 +12,7 @@ namespace WinHealthAudit.Installer
 {
     internal static class Program
     {
-        internal const string AppVersion = "2.1.5";
+        internal const string AppVersion = "2.1.6";
 
         [STAThread]
         private static int Main(string[] args)
