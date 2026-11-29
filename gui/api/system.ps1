@@ -217,7 +217,8 @@ function Get-PeripheralsSummary {
     $mouseObj = $allMice | Where-Object { $_.name -match 'Mouse|Мышь|Maya|Lamzu|Viper|DeathAdder|G Pro|Superlight|Aerox|Pulsar|Rival|Basilisk|Scimitar|Trackball|Touchpad|Receiver' } | Select-Object -First 1
     if (-not $mouseObj -and $allMice.Count -gt 0) { $mouseObj = $allMice[0] }
     $mouseName = if ($mouseObj) { $mouseObj.name } else { '' }
-    $mouseMeta = Get-DevMeta (if ($mouseObj) { $mouseObj.id } else { '' }) 'USB / HID'
+    $mouseId = if ($mouseObj) { $mouseObj.id } else { '' }
+    $mouseMeta = Get-DevMeta $mouseId 'USB / HID'
 
     $keyObj = $allKeys | Where-Object { $_.name -match 'Keyboard|Клавиатура|HERO|HE|Apex|BlackWidow|Huntsman|Ducky|Varmilo|Wooting|Akko|Epomaker|Keychron|RK|K\d\d|84|60|75|87|104' -and $_.name -ne $mouseName } | Select-Object -First 1
     if (-not $keyObj) {
@@ -225,7 +226,8 @@ function Get-PeripheralsSummary {
     }
     if (-not $keyObj -and $allKeys.Count -gt 0) { $keyObj = $allKeys[0] }
     $keyName = if ($keyObj) { $keyObj.name } else { '' }
-    $keyMeta = Get-DevMeta (if ($keyObj) { $keyObj.id } else { '' }) 'USB / HID'
+    $keyId = if ($keyObj) { $keyObj.id } else { '' }
+    $keyMeta = Get-DevMeta $keyId 'USB / HID'
 
     return [pscustomobject]@{
         headphones = if ($headphonesName) { [string]$headphonesName } else { '—' }

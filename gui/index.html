@@ -457,7 +457,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:14px">
               <div style="display:flex;align-items:center;gap:8px">
                 <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.1.7 · ESLL</button>
+                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.1.8 · ESLL</button>
               </div>
               <button class="pill small" id="set-close-x" style="padding:0 8px;height:24px;line-height:22px">✕</button>
             </div>
@@ -539,7 +539,7 @@
           </div>
         </div>
 
-        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.7 (History & updates)">v2.1.7</button>
+        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.8 (History & updates)">v2.1.8</button>
       </div>
     </header>
 
@@ -2121,6 +2121,22 @@
   function getBuiltinReleaseNotes() {
     return [
       {
+        tag: "v2.1.8",
+        version: "2.1.8",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.1.8
+
+## What's New
+- **PowerShell Syntax Fix in Peripherals Detection**: Fixed an expression parsing error (\`if\` statement passed as inline argument to \`Get-DevMeta\`) in \`system.ps1\`, restoring instant Overview loading and detailed peripheral cards.
+
+<details>
+<summary>Русская версия</summary>
+
+## Что нового в v2.1.8
+- **Исправление ошибки PowerShell при определении периферии**: Устранена ошибка синтаксиса при вызове \`Get-DevMeta\` в \`system.ps1\` («Имя "if" не распознано...»), главная страница и карточки периферии снова загружаются мгновенно.
+
+</details>`
+      },
+      {
         tag: "v2.1.7",
         version: "2.1.7",
         notes: `# WinHealthAudit \\\\ ESLL — v2.1.7
@@ -2278,7 +2294,7 @@ First public release: a read-only Windows health report in one executable — ni
     back.querySelector("#rhm-close").onclick = () => back.remove();
 
     let items = [];
-    let currentVer = "2.1.7";
+    let currentVer = "2.1.8";
     try {
       const data = await fetch("/api/release-history").then(r => r.json());
       if (data && data.items && data.items.length) {
@@ -2341,7 +2357,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   async function showWhatsNewModal(ver) {
     const isRu = (window.WHA_LANG === "ru");
-    const currentVer = ver || "2.1.7";
+    const currentVer = ver || "2.1.8";
     let notes = "";
 
     try {
@@ -2407,7 +2423,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   // Automatic "What's New in this version" after install or update
   async function checkWhatsNewPrompt() {
-    const currentVer = "2.1.7";
+    const currentVer = "2.1.8";
     const seenVer = localStorage.getItem("wha_seen_version");
     if (seenVer !== currentVer) {
       localStorage.setItem("wha_seen_version", currentVer);
