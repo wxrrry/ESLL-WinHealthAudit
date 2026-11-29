@@ -1,8 +1,51 @@
 window.WHA = (function () {
   const modules = {};
   const cache = {};
+  const apiCache = {};
+  const inFlight = {};
+  let activeUserRequests = 0;
+  let preloadStarted = false;
   let currentMod = 'audit';
   let activeJobTimer = null;
+
+  const CACHE_TTL = {
+    'system:overview': 300000,
+    'system:overview_counts': 300000,
+    'system:telemetry': 2500,
+    'system:processes': 4000,
+    'drivers:list': 300000,
+    'drivers:problems': 300000,
+    'drivers:backups': 300000,
+    'programs:installed': 300000,
+    'programs:quarantine_list': 300000,
+    'programs:hangar_catalog': 300000,
+    'storage:drives': 120000,
+    'optimizer:clean_scan': 300000,
+    'optimizer:startup_list': 300000,
+    'optimizer:services_list': 300000,
+    'optimizer:perf_read': 300000,
+    'optimizer:debloat_list': 300000,
+    'privacy:overview': 300000,
+    'privacy:tracking_list': 300000,
+    'privacy:ports': 300000,
+    'privacy:permissions': 300000,
+    'privacy:persistence': 300000,
+    'automation:tasks_list': 300000,
+    'automation:backups_list': 300000,
+    'benchmark:history': 300000
+  };
+
+  const READ_ONLY_NO_CACHE = {
+    'programs:leftovers': true,
+    'programs:winget_updates': true,
+    'programs:hangar_search': true,
+    'system:dns_test': true,
+    'system:open_location': true,
+    'storage:reveal': true,
+    'benchmark:cpu': true,
+    'benchmark:memory': true,
+    'benchmark:disk': true
+  };
 
   function toast(msg) {
     if (!msg) return;
@@ -41,13 +84,104 @@ window.WHA = (function () {
     return (b / 1073741824).toFixed(2) + ' GB';
   }
 
-  async function api(mod, action, args) {
-    const r = await fetch('/api/mod/' + encodeURIComponent(mod) + '/' + encodeURIComponent(action), {
+  function cacheKey(mod, action, args) {
+    return mod + ':' + action + ':' + JSON.stringify(args || {});
+  }
+
+  function invalidateModuleCache(mod) {
+    const prefix = mod + ':';
+    Object.keys(apiCache).forEach(function (k) {
+      if (k.indexOf(prefix) === 0) delete apiCache[k];
+    });
+    if (mod === 'system') {
+      delete cache.ov;
+      delete cache.ovCounts;
+      delete cache.tel;
+    } else if (mod === 'privacy') {
+      delete cache.sec;
+    } else if (mod === 'programs') {
+      delete cache.programs;
+    }
+  }
+
+  async function api(mod, action, args, opts) {
+    const ma = mod + ':' + action;
+    const ttl = CACHE_TTL[ma] || 0;
+    const key = cacheKey(mod, action, args);
+    const force = opts && opts.force;
+    const isBg = opts && opts.bg;
+
+    if (ttl > 0 && !force) {
+      const hit = apiCache[key];
+      if (hit && (Date.now() - hit.ts) < ttl) {
+        return hit.data;
+      }
+      if (inFlight[key]) {
+        return inFlight[key];
+      }
+    }
+
+    if (!isBg) activeUserRequests++;
+    const p = fetch('/api/mod/' + encodeURIComponent(mod) + '/' + encodeURIComponent(action), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(args || {})
-    });
-    return await r.json();
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (ttl > 0 && data && data.ok !== false) {
+          apiCache[key] = { ts: Date.now(), data: data };
+        } else if (!ttl && !READ_ONLY_NO_CACHE[ma]) {
+          invalidateModuleCache(mod);
+        }
+        return data;
+      })
+      .finally(function () {
+        delete inFlight[key];
+        if (!isBg) activeUserRequests = Math.max(0, activeUserRequests - 1);
+      });
+
+    if (ttl > 0) inFlight[key] = p;
+    return p;
+  }
+
+  async function preloadAll() {
+    if (preloadStarted) return;
+    preloadStarted = true;
+    const queue = [
+      ['drivers', 'list'],
+      ['programs', 'installed'],
+      ['storage', 'drives'],
+      ['optimizer', 'clean_scan'],
+      ['privacy', 'overview'],
+      ['automation', 'tasks_list'],
+      ['automation', 'backups_list'],
+      ['benchmark', 'history'],
+      ['system', 'processes', { sort: 'cpu' }],
+      ['drivers', 'problems'],
+      ['drivers', 'backups'],
+      ['optimizer', 'startup_list'],
+      ['optimizer', 'perf_read'],
+      ['optimizer', 'debloat_list'],
+      ['privacy', 'tracking_list'],
+      ['programs', 'quarantine_list'],
+      ['programs', 'hangar_catalog'],
+      ['optimizer', 'services_list'],
+      ['privacy', 'ports'],
+      ['privacy', 'permissions'],
+      ['privacy', 'persistence']
+    ];
+
+    for (let i = 0; i < queue.length; i++) {
+      while (activeUserRequests > 0) {
+        await new Promise(function (r) { setTimeout(r, 120); });
+      }
+      const item = queue[i];
+      try {
+        await api(item[0], item[1], item[2] || {}, { bg: true });
+      } catch (e) { }
+      await new Promise(function (r) { setTimeout(r, 25); });
+    }
   }
 
   async function runJob(mod, action, args, logEl, onDone) {
@@ -136,6 +270,8 @@ window.WHA = (function () {
     esc: esc,
     fmtBytes: fmtBytes,
     api: api,
+    invalidate: invalidateModuleCache,
+    preloadAll: preloadAll,
     runJob: runJob,
     cache: cache,
     toast: toast,

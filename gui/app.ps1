@@ -39,6 +39,75 @@ $lastPath     = Join-Path $settingsDir 'last-result.json'
 $historyDir   = Join-Path $settingsDir 'history'
 $historyPath  = Join-Path $settingsDir 'history.json'
 
+$script:appVersion    = '2.1.0'
+$script:githubRepo    = 'wxrrry/ESLL-WinHealthAudit'
+$script:updateCache   = $null
+$script:updateCacheAt = [datetime]::MinValue
+
+function Compare-SemVer([string]$a, [string]$b) {
+    $pa = @($a.TrimStart('v', 'V').Split('-')[0].Split('.') | ForEach-Object { $n = 0; [void][int]::TryParse($_, [ref]$n); $n })
+    $pb = @($b.TrimStart('v', 'V').Split('-')[0].Split('.') | ForEach-Object { $n = 0; [void][int]::TryParse($_, [ref]$n); $n })
+    $len = [Math]::Max($pa.Count, $pb.Count)
+    for ($i = 0; $i -lt $len; $i++) {
+        $va = if ($i -lt $pa.Count) { $pa[$i] } else { 0 }
+        $vb = if ($i -lt $pb.Count) { $pb[$i] } else { 0 }
+        if ($va -gt $vb) { return 1 }
+        if ($va -lt $vb) { return -1 }
+    }
+    return 0
+}
+
+function Get-UpdateInfo([bool]$force = $false) {
+    $now = Get-Date
+    if (-not $force -and $script:updateCache -and ($now - $script:updateCacheAt).TotalMinutes -lt 10) {
+        return $script:updateCache
+    }
+    try {
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13 } catch {
+            try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+        }
+        $uri = "https://api.github.com/repos/$($script:githubRepo)/releases/latest"
+        $headers = @{ 'User-Agent' = "WinHealthAudit/$($script:appVersion)"; 'Accept' = 'application/vnd.github+json' }
+        $rel = Invoke-RestMethod -Uri $uri -Headers $headers -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop
+        $latestTag = [string]$rel.tag_name
+        $latestVer = $latestTag.TrimStart('v', 'V')
+        $hasUpdate = (Compare-SemVer $latestVer $script:appVersion) -gt 0
+
+        $setupUrl = ''
+        if ($rel.assets) {
+            $exeAsset = $rel.assets | Where-Object { $_.name -match 'Setup.*\.exe$' -or $_.name -match '\.exe$' } | Select-Object -First 1
+            if ($exeAsset -and $exeAsset.browser_download_url) {
+                $setupUrl = [string]$exeAsset.browser_download_url
+            }
+        }
+        $pageUrl = if ($rel.html_url) { [string]$rel.html_url } else { "https://github.com/$($script:githubRepo)/releases/latest" }
+        if (-not $setupUrl) { $setupUrl = $pageUrl }
+
+        $res = [pscustomobject]@{
+            ok          = $true
+            current     = $script:appVersion
+            latest      = $latestVer
+            tag         = $latestTag
+            hasUpdate   = $hasUpdate
+            name        = [string]$rel.name
+            body        = [string]$rel.body
+            url         = $pageUrl
+            downloadUrl = $setupUrl
+            publishedAt = [string]$rel.published_at
+        }
+        $script:updateCache = $res
+        $script:updateCacheAt = $now
+        return $res
+    } catch {
+        return [pscustomobject]@{
+            ok        = $false
+            current   = $script:appVersion
+            hasUpdate = $false
+            error     = $_.Exception.Message
+        }
+    }
+}
+
 # --- settings ------------------------------------------------------------
 
 function Merge-Settings($loaded) {
@@ -410,6 +479,7 @@ function Get-State {
         error    = $script:errorText
         machine  = $env:COMPUTERNAME
         elevated = $elevated
+        version  = $script:appVersion
         settings = $script:settings
         history  = @($script:history)
     }
@@ -823,6 +893,34 @@ function Handle-Request($stream, [string]$method, [string]$target, [string]$body
 
         '/api/state' { Send-Json $stream (Get-State) }
 
+        '/api/update-check' {
+            $forceUpd = ($query -match '(^|&)force=1')
+            Send-Json $stream (Get-UpdateInfo $forceUpd)
+        }
+
+        '/api/open-url' {
+            $targetUrl = ''
+            if ($bodyText) {
+                try {
+                    $bObj = $bodyText | ConvertFrom-Json
+                    if ($bObj -and $bObj.url) { $targetUrl = [string]$bObj.url }
+                } catch { }
+            }
+            if (-not $targetUrl -and $query -match 'u=([^&]+)') {
+                $targetUrl = [Uri]::UnescapeDataString($Matches[1])
+            }
+            if ($targetUrl -match '^https://(github\.com/wxrrry/ESLL-WinHealthAudit|objects\.githubusercontent\.com|release-assets\.githubusercontent\.com)/') {
+                try {
+                    Start-Process -FilePath $targetUrl
+                    Send-Json $stream ([pscustomobject]@{ ok = $true })
+                } catch {
+                    Send-Json $stream ([pscustomobject]@{ ok = $false; error = $_.Exception.Message })
+                }
+            } else {
+                Send-Json $stream ([pscustomobject]@{ ok = $false; error = 'Disallowed URL' })
+            }
+        }
+
         '/api/tray' {
             Send-Json $stream ([pscustomobject]@{
                 tray        = [bool]$script:trayIcon
@@ -1012,7 +1110,7 @@ try {
                 Test-Rerun
             }
 
-            Start-Sleep -Milliseconds 80
+            Start-Sleep -Milliseconds 12
         }
         if ($script:quitting) { break }
 

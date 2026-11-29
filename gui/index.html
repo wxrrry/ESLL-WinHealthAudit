@@ -456,7 +456,7 @@
           <div class="panel" id="settings-panel">
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:12px;margin-bottom:16px">
               <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-              <span class="badge">v2.1.0 · ESLL</span>
+              <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent">v2.1.0 · ESLL</button>
             </div>
             <div class="grid-2" style="gap:20px">
               <div>
@@ -1929,6 +1929,8 @@
       if (pm) pm.remove();
       const cm = document.getElementById("ov-comp-modal");
       if (cm) cm.remove();
+      const um = document.getElementById("wha-update-modal");
+      if (um) um.remove();
     }
   });
   document.addEventListener("click", (e) => {
@@ -1953,6 +1955,91 @@
     sndChk.onchange = () => window.WHASounds.setEnabled(sndChk.checked);
   }
   applyLang();
+
+  // Preload all modules silently after Overview renders so tab switching is instant
+  setTimeout(() => {
+    if (window.WHA && window.WHA.preloadAll) window.WHA.preloadAll();
+  }, 650);
+
+  // GitHub Release update checker
+  function showUpdateModal(info) {
+    const old = document.getElementById("wha-update-modal");
+    if (old) old.remove();
+    const isRu = (window.WHA_LANG === "ru");
+    const back = document.createElement("div");
+    back.id = "wha-update-modal";
+    back.className = "wha-modal-back";
+    const escHtml = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    const notesRaw = (info.body || "").trim();
+    const notes = notesRaw.length > 900 ? notesRaw.slice(0, 900) + "…" : notesRaw;
+
+    back.innerHTML = `
+      <div class="wha-modal" style="max-width:560px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span class="badge">v${escHtml(info.current)} → v${escHtml(info.latest)}</span>
+          <button class="pill small" id="upd-close-x">✕</button>
+        </div>
+        <div class="mod-title" style="font-size:20px;margin-bottom:6px">${isRu ? "Доступна новая версия" : "New Version Available"}</div>
+        <div class="mod-sub" style="margin-bottom:14px">${escHtml(info.name || ("WinHealthAudit v" + info.latest))}</div>
+        ${notes ? `<pre style="white-space:pre-wrap;font-family:inherit;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.78);background:rgba(255,255,255,.03);border:1px solid var(--hair);padding:12px 14px;border-radius:10px;max-height:220px;overflow:auto;margin:0 0 16px">${escHtml(notes)}</pre>` : ""}
+        <div class="mod-actions" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
+          <button class="pill small" id="upd-skip">${isRu ? "Пропустить версию" : "Skip version"}</button>
+          <button class="pill small" id="upd-later">${isRu ? "Позже" : "Later"}</button>
+          <button class="pill small" id="upd-gh">${isRu ? "Страница GitHub" : "GitHub Release"}</button>
+          <button class="pill solid" id="upd-install">${isRu ? "Установить обновление" : "Download Installer"}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(back);
+
+    const openUrl = async (u) => {
+      try {
+        await fetch("/api/open-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: u })
+        });
+      } catch (e) { window.open(u, "_blank"); }
+    };
+
+    back.onclick = (e) => { if (e.target === back) back.remove(); };
+    back.querySelector("#upd-close-x").onclick = () => back.remove();
+    back.querySelector("#upd-later").onclick = () => back.remove();
+    back.querySelector("#upd-skip").onclick = () => {
+      try { localStorage.setItem("wha_skip_ver", String(info.latest || "")); } catch (e) { }
+      back.remove();
+    };
+    back.querySelector("#upd-gh").onclick = () => openUrl(info.url);
+    back.querySelector("#upd-install").onclick = () => {
+      openUrl(info.downloadUrl || info.url);
+      back.remove();
+    };
+  }
+
+  async function checkAppUpdate(manual) {
+    try {
+      const r = await fetch("/api/update-check" + (manual ? "?force=1" : "")).then(x => x.json());
+      if (r && r.ok && r.hasUpdate) {
+        const skipped = localStorage.getItem("wha_skip_ver");
+        if (!manual && skipped && skipped === String(r.latest || "")) return;
+        showUpdateModal(r);
+      } else if (manual) {
+        const isRu = (window.WHA_LANG === "ru");
+        if (window.WHA && window.WHA.toast) {
+          window.WHA.toast(r && r.ok
+            ? (isRu ? ("Установлена последняя версия v" + r.current) : ("You are on the latest version v" + r.current))
+            : (isRu ? "Не удалось проверить обновления" : "Could not check for updates"));
+        }
+      }
+    } catch (e) { }
+  }
+
+  const updBtn = document.getElementById("btn-check-upd");
+  if (updBtn) updBtn.onclick = () => checkAppUpdate(true);
+
+  if (params.get("nointro") !== "1") {
+    setTimeout(() => checkAppUpdate(false), 1400);
+  }
 </script>
 </body>
 </html>
