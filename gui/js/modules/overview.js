@@ -240,7 +240,7 @@
       const old = document.getElementById('ov-comp-modal');
       if (old) old.remove();
       const tCur = cache.tel || tel;
-      let title = '', rows = [], goMod = 'monitor';
+      let title = '', rows = [], goMod = 'monitor', goOpts = { focus: kind };
 
       if (kind === 'gpu') {
         title = t('Graphics', 'Видеокарта');
@@ -270,11 +270,13 @@
       } else if (kind === 'storage') {
         title = t('Storage', 'Накопители');
         goMod = 'storage';
+        goOpts = {};
         rows = (tCur.disks || []).map(d => [`${d.drive} ${d.label || ''}`, `${Number(d.freeGB).toFixed(1)} GB ${t('free of', 'из')} ${Number(d.totalGB).toFixed(1)} GB (${d.fs})`]);
         (tCur.physDisks || []).forEach(p => rows.push([p.name, `${p.sizeGB} GB · ${p.media} · ${p.health}`]));
       } else if (kind === 'displays') {
         title = t('Displays', 'Экраны');
         goMod = 'tester';
+        goOpts = { tab: 'scr' };
         rows = (ov.displays || []).map((d, i) => [`#${i + 1} ${d.name}`, `${d.width}×${d.height}${d.primary ? ' (Primary)' : ''}`]);
       } else if (kind === 'network') {
         title = t('Network', 'Сеть');
@@ -299,7 +301,7 @@
       document.body.appendChild(modal);
       modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
       modal.querySelector('#ovc-close').onclick = () => modal.remove();
-      modal.querySelector('#ovc-go').onclick = () => { modal.remove(); WHA.switchModule(goMod); };
+      modal.querySelector('#ovc-go').onclick = () => { modal.remove(); WHA.switchModule(goMod, goOpts); };
     }
 
     function openPeriphModal(kind) {
@@ -356,7 +358,8 @@
       modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
       modal.querySelector('#ovp-close').onclick = () => modal.remove();
       modal.querySelector('#ovp-ok').onclick = () => modal.remove();
-      modal.querySelector('#ovp-test').onclick = () => { modal.remove(); WHA.switchModule('tester'); };
+      const periphTabs = { headphones: 'aud', microphone: 'aud', mouse: 'mse', keyboard: 'kbd' };
+      modal.querySelector('#ovp-test').onclick = () => { modal.remove(); WHA.switchModule('tester', { tab: periphTabs[kind] || 'kbd' }); };
     }
 
     root.querySelectorAll('[data-comp]').forEach(el => {

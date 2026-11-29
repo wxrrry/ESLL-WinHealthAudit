@@ -7,7 +7,7 @@
     cleanupFns = [];
   }
 
-  function render(root) {
+  function render(root, opts) {
     cleanup();
     root.innerHTML = `
       <div class="mod-head">
@@ -205,7 +205,7 @@
     }
 
     root.querySelectorAll('.subtab').forEach(b => b.onclick = () => loadTab(b.getAttribute('data-ttab')));
-    loadTab('kbd');
+    loadTab((opts && opts.tab) || 'kbd');
   }
 
   WHA.registerModule('tester', { render, leave: cleanup });

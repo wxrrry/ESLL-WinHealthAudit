@@ -227,7 +227,7 @@ window.WHA = (function () {
     modules[id] = modObj;
   }
 
-  function switchModule(id) {
+  function switchModule(id, opts) {
     if (modules[currentMod] && modules[currentMod].leave) {
       try { modules[currentMod].leave(); } catch (e) { }
     }
@@ -253,7 +253,7 @@ window.WHA = (function () {
     if (modView) {
       modView.classList.toggle('hidden', isAudit);
       if (!isAudit && modules[id] && modules[id].render) {
-        modules[id].render(modView);
+        modules[id].render(modView, opts || {});
       }
     }
   }

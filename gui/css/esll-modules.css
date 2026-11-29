@@ -523,8 +523,6 @@
   box-shadow: 0 24px 60px rgba(0,0,0,.85);
   animation: whaModalIn .18s cubic-bezier(.22, 1, .36, 1) both;
 }
-.wha-modal::-webkit-scrollbar { width: 6px; }
-.wha-modal::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); }
 
 /* Settings Panel -> Popover attached to right Settings button */
 #settings-panel.panel {

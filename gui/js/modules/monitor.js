@@ -1,7 +1,8 @@
 (function () {
-  const { t, esc, api } = WHA;
+  const { t, esc, api, cache } = WHA;
   let timer = null;
   let procSort = 'ram';
+  let currentFocus = null;
 
   async function refresh(root) {
     const [tel, procs] = await Promise.all([
@@ -10,32 +11,91 @@
     ]);
     if (!tel.ok) return;
 
+    const focusEl = root.querySelector('#mon-focus-box');
+    if (focusEl && currentFocus) {
+      const ov = cache.ov || {};
+      const gpu0 = (ov.gpus && ov.gpus[0]) || {};
+      const g = tel.gpu || {};
+      let title = '', rows = [];
+      if (currentFocus === 'gpu') {
+        title = t('Graphics Detail (Live)', 'Видеокарта — подробная телеметрия');
+        rows = [
+          [t('Model', 'Модель'), g.name || gpu0.name || '—'],
+          [t('Load / Temp', 'Нагрузка / Температура'), (g.load != null ? g.load + '%' : '—') + (g.tempC != null ? ' · ' + g.tempC + '°C' : '') + (g.powerW ? ' · ' + g.powerW + 'W' : '')],
+          ['VRAM', g.vramTotalMB ? ((g.vramUsedMB != null ? g.vramUsedMB + ' / ' : '') + g.vramTotalMB + ' MB') : '—'],
+          [t('Driver', 'Драйвер'), gpu0.driver || '—'],
+          [t('Resolution', 'Разрешение'), gpu0.res || '—']
+        ];
+      } else if (currentFocus === 'cpu') {
+        title = t('Processor Detail (Live)', 'Процессор — подробная телеметрия');
+        rows = [
+          [t('Model', 'Модель'), (ov.cpu && ov.cpu.name) || '—'],
+          [t('Load / Clock', 'Нагрузка / Частота'), `${tel.cpuLoad}% · ${tel.cpuClock} MHz` + (tel.cpuTempC != null ? ` · ${tel.cpuTempC}°C` : '')],
+          [t('Cores / Threads', 'Ядра / Потоки'), ov.cpu ? `${ov.cpu.cores} / ${ov.cpu.threads}` : '—'],
+          [t('Process Sort', 'Сортировка процессов'), 'CPU']
+        ];
+      } else if (currentFocus === 'ram') {
+        title = t('Memory Detail (Live)', 'Оперативная память — подробная телеметрия');
+        rows = [
+          [t('Used / Total', 'Занято / Всего'), `${tel.ram.usedMB} MB / ${tel.ram.totalMB} MB (${tel.ram.pct}%)`],
+          [t('Free', 'Свободно'), `${tel.ram.freeMB} MB`],
+          [t('Process Sort', 'Сортировка процессов'), 'RAM']
+        ];
+      } else if (currentFocus === 'network') {
+        title = t('Network Adapters (Live)', 'Сетевые адаптеры — подробности');
+        rows = (tel.net || []).map(n => [n.name, `${n.ip || '—'} · ${n.speed || ''} · ${n.mac || ''}`]);
+        if (tel.wifi) rows.unshift(['Wi-Fi', `${tel.wifi.ssid} (${tel.wifi.signal})`]);
+      }
+      if (rows.length) {
+        focusEl.classList.remove('hidden');
+        focusEl.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <h4 style="margin:0">${esc(title)}</h4>
+              <span class="badge">LIVE</span>
+            </div>
+            <button class="pill small" id="mon-focus-clear" style="padding:0 8px;height:22px;line-height:20px">✕</button>
+          </div>
+          <div class="grid-2" style="gap:8px 20px">
+            ${rows.map(r => `<div class="dline"><div class="dk">${esc(r[0])}</div><div class="dv mono">${esc(r[1])}</div></div>`).join('')}
+          </div>
+        `;
+        const clr = focusEl.querySelector('#mon-focus-clear');
+        if (clr) clr.onclick = () => { currentFocus = null; focusEl.classList.add('hidden'); refresh(root); };
+      } else {
+        focusEl.classList.add('hidden');
+      }
+    } else if (focusEl) {
+      focusEl.classList.add('hidden');
+    }
+
     const topEl = root.querySelector('#mon-top');
     if (topEl) {
       const gpuLoad = tel.gpu && tel.gpu.load != null ? tel.gpu.load + '%' : '—';
       const gpuSub = tel.gpu ? `${esc(tel.gpu.name)}${tel.gpu.tempC != null ? ' · ' + tel.gpu.tempC + '°C' : ''}${tel.gpu.vramTotalMB ? ' · ' + (tel.gpu.vramUsedMB != null ? tel.gpu.vramUsedMB + '/' : '') + tel.gpu.vramTotalMB + ' MB' : ''}` : '—';
       const batHtml = tel.battery ? `<div class="esll-card"><h4>${t('Battery', 'Батарея')}</h4><div class="esll-big">${tel.battery.pct}<small>%</small></div><div class="esll-meta">${esc(tel.battery.status)}${tel.battery.runtimeMin ? ' · ' + tel.battery.runtimeMin + ' min' : ''}</div><div class="meter"><i style="width:${tel.battery.pct}%"></i></div></div>` : '';
+      const hl = (k) => currentFocus === k ? 'style="border-color:rgba(255,255,255,.72);box-shadow:0 0 0 1px rgba(255,255,255,.25)"' : '';
 
       topEl.innerHTML = `
-        <div class="esll-card">
+        <div class="esll-card" ${hl('cpu')}>
           <h4>CPU</h4>
           <div class="esll-big">${tel.cpuLoad}<small>%</small></div>
           <div class="esll-meta">${tel.cpuClock} MHz${tel.cpuTempC != null ? ' · ' + tel.cpuTempC + '°C' : ''}</div>
           <div class="meter"><i style="width:${tel.cpuLoad}%"></i></div>
         </div>
-        <div class="esll-card">
+        <div class="esll-card" ${hl('ram')}>
           <h4>RAM</h4>
           <div class="esll-big">${tel.ram.pct}<small>%</small></div>
           <div class="esll-meta">${tel.ram.usedMB} / ${tel.ram.totalMB} MB</div>
           <div class="meter"><i style="width:${tel.ram.pct}%"></i></div>
         </div>
-        <div class="esll-card">
+        <div class="esll-card" ${hl('gpu')}>
           <h4>GPU</h4>
           <div class="esll-big">${gpuLoad}</div>
           <div class="esll-meta">${gpuSub}</div>
           <div class="meter"><i style="width:${tel.gpu && tel.gpu.load != null ? tel.gpu.load : 0}%"></i></div>
         </div>
-        ${batHtml || `<div class="esll-card"><h4>${t('Network', 'Сеть')}</h4><div class="esll-big">${(tel.net || []).length}<small>UP</small></div><div class="esll-meta">${tel.wifi ? 'Wi-Fi: ' + esc(tel.wifi.ssid) + ' (' + esc(tel.wifi.signal) + ')' : ((tel.net && tel.net[0]) ? esc(tel.net[0].name) + ' · ' + esc(tel.net[0].ip || '') : '—')}</div></div>`}
+        ${batHtml || `<div class="esll-card" ${hl('network')}><h4>${t('Network', 'Сеть')}</h4><div class="esll-big">${(tel.net || []).length}<small>UP</small></div><div class="esll-meta">${tel.wifi ? 'Wi-Fi: ' + esc(tel.wifi.ssid) + ' (' + esc(tel.wifi.signal) + ')' : ((tel.net && tel.net[0]) ? esc(tel.net[0].name) + ' · ' + esc(tel.net[0].ip || '') : '—')}</div></div>`}
       `;
     }
 
@@ -79,7 +139,11 @@
     }
   }
 
-  async function render(root) {
+  async function render(root, opts) {
+    currentFocus = (opts && opts.focus) || null;
+    if (currentFocus === 'cpu') procSort = 'cpu';
+    else if (currentFocus === 'ram') procSort = 'ram';
+
     root.innerHTML = `
       <div class="mod-head">
         <div>
@@ -92,6 +156,8 @@
           <button class="pill small" id="mon-sort-cpu">${t('Sort: CPU', 'Сорт: ЦП')}</button>
         </div>
       </div>
+
+      <div class="esll-card hidden" id="mon-focus-box" style="margin-bottom:16px;border-color:rgba(255,255,255,.35)"></div>
 
       <div class="grid-4" id="mon-top" style="margin-bottom:16px"></div>
 
@@ -146,6 +212,10 @@
     });
 
     await refresh(root);
+    if (currentFocus === 'network') {
+      const dnsBtn = root.querySelector('#mon-dns-test');
+      if (dnsBtn) dnsBtn.click();
+    }
     if (timer) clearInterval(timer);
     timer = setInterval(() => refresh(root), 2500);
   }
