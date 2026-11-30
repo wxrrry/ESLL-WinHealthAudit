@@ -111,7 +111,6 @@ function Get-SystemOverview {
         bios = "$($bios.Manufacturer) $($bios.SMBIOSBIOSVersion)"
         gpus = $gpus
         displays = $displays
-        peripherals = Get-CachedPeripherals
     }
 }
 

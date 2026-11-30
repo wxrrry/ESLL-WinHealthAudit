@@ -40,7 +40,13 @@
     const gpu0 = (ov.gpus || [])[0] || {};
     const gpuTel = tel.gpu || {};
     const dispText = (ov.displays || []).map(d => `${d.width}×${d.height}`).join(' · ') || '—';
-    const periph = ov.peripherals || { headphones: '—', microphone: '—', mouse: '—', keyboard: '—' };
+    let periph = cache.periph || {
+      headphones: t('Loading...', 'Загрузка...'),
+      microphone: t('Loading...', 'Загрузка...'),
+      mouse: t('Loading...', 'Загрузка...'),
+      keyboard: t('Loading...', 'Загрузка...'),
+      details: {}
+    };
 
     root.innerHTML = `
       <div class="bento-hero">
@@ -314,8 +320,8 @@
         mouse: t('Mouse', 'Мышка'),
         keyboard: t('Keyboard', 'Клавиатура')
       };
-      const devName = periph[kind] || '—';
-      const meta = (periph.details && periph.details[kind]) || {};
+      const devName = (cache.periph || periph)[kind] || '—';
+      const meta = ((cache.periph || periph).details && (cache.periph || periph).details[kind]) || {};
       const svgArt = art[kind] || art.audio || '';
 
       const rows = [
@@ -368,6 +374,22 @@
     root.querySelectorAll('[data-periph]').forEach(el => {
       el.onclick = () => openPeriphModal(el.getAttribute('data-periph'));
     });
+
+    if (!cache.periph) {
+      api('system', 'peripherals').then(r => {
+        if (r && r.ok && r.peripherals) {
+          cache.periph = periph = r.peripherals;
+          ['headphones', 'microphone', 'mouse', 'keyboard'].forEach(k => {
+            const item = root.querySelector(`.periph-item[data-periph="${k}"]`);
+            if (!item) return;
+            const val = periph[k] || '—';
+            item.setAttribute('title', val);
+            const valEl = item.querySelector('.periph-val');
+            if (valEl) valEl.textContent = val;
+          });
+        }
+      });
+    }
 
     function drawTrends() {
       const tb = root.querySelector('#ov-trends-body');

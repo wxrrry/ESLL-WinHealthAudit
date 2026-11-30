@@ -60,8 +60,10 @@
   overflow-y: auto;
   padding-right: 4px;
 }
-.mod-view::-webkit-scrollbar { width: 6px; }
-.mod-view::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); }
+.mod-view::-webkit-scrollbar { width: 6px; height: 6px; }
+.mod-view::-webkit-scrollbar-track { background: transparent; }
+.mod-view::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: 999px; }
+.mod-view::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.32); }
 
 .mod-head {
   display: flex;
@@ -522,6 +524,32 @@
   padding: 26px 28px;
   box-shadow: 0 24px 60px rgba(0,0,0,.85);
   animation: whaModalIn .18s cubic-bezier(.22, 1, .36, 1) both;
+}
+.wha-modal::-webkit-scrollbar,
+.wha-modal *::-webkit-scrollbar,
+#settings-panel.panel::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.wha-modal::-webkit-scrollbar-track,
+.wha-modal *::-webkit-scrollbar-track,
+#settings-panel.panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+.wha-modal::-webkit-scrollbar-thumb,
+.wha-modal *::-webkit-scrollbar-thumb,
+#settings-panel.panel::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,.16);
+  border-radius: 999px;
+}
+.wha-modal::-webkit-scrollbar-thumb:hover,
+.wha-modal *::-webkit-scrollbar-thumb:hover,
+#settings-panel.panel::-webkit-scrollbar-thumb:hover {
+  background: rgba(255,255,255,.32);
+}
+.wha-modal::-webkit-scrollbar-corner,
+.wha-modal *::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 /* Settings Panel -> Popover attached to right Settings button */

@@ -457,7 +457,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:14px">
               <div style="display:flex;align-items:center;gap:8px">
                 <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.1.9 · ESLL</button>
+                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.1.10 · ESLL</button>
               </div>
               <button class="pill small" id="set-close-x" style="padding:0 8px;height:24px;line-height:22px">✕</button>
             </div>
@@ -539,7 +539,7 @@
           </div>
         </div>
 
-        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.9 (History & updates)">v2.1.9</button>
+        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.10 (History & updates)">v2.1.10</button>
       </div>
     </header>
 
@@ -2121,6 +2121,24 @@
   function getBuiltinReleaseNotes() {
     return [
       {
+        tag: "v2.1.10",
+        version: "2.1.10",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.1.10
+
+## What's New
+- **Instant Overview Startup**: Decoupled peripheral PnP device enumeration from the initial PC profile load. The Overview page now renders immediately on launch while connected peripherals load asynchronously in the background.
+- **ESLL-Styled Modal Scrollbars**: Added sleek monochrome custom scrollbars matching the ESLL theme to the Release History & Changelog modal and settings popover.
+
+<details>
+<summary>Русская версия</summary>
+
+## Что нового в v2.1.10
+- **Быстрый запуск Главной страницы**: Поиск периферии (PnP-устройств) вынесен в асинхронную фоновую загрузку. Профиль ПК на главной странице теперь открывается мгновенно, без долгого ожидания на экране «Загрузка профиля ПК...».
+- **Ползунок в стиле проекта**: В окно истории версий, модальные окна и настройки добавлена минималистичная полоса прокрутки в монохромном стиле ESLL.
+
+</details>`
+      },
+      {
         tag: "v2.1.9",
         version: "2.1.9",
         notes: `# WinHealthAudit \\\\ ESLL — v2.1.9
@@ -2316,7 +2334,7 @@ First public release: a read-only Windows health report in one executable — ni
     back.querySelector("#rhm-close").onclick = () => back.remove();
 
     let items = [];
-    let currentVer = "2.1.9";
+    let currentVer = "2.1.10";
     try {
       const data = await fetch("/api/release-history").then(r => r.json());
       if (data && data.items && data.items.length) {
@@ -2379,7 +2397,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   async function showWhatsNewModal(ver) {
     const isRu = (window.WHA_LANG === "ru");
-    const currentVer = ver || "2.1.9";
+    const currentVer = ver || "2.1.10";
     let notes = "";
 
     try {
@@ -2445,7 +2463,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   // Automatic "What's New in this version" after install or update
   async function checkWhatsNewPrompt() {
-    const currentVer = "2.1.9";
+    const currentVer = "2.1.10";
     const seenVer = localStorage.getItem("wha_seen_version");
     if (seenVer !== currentVer) {
       localStorage.setItem("wha_seen_version", currentVer);
