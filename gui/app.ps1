@@ -39,7 +39,7 @@ $lastPath     = Join-Path $settingsDir 'last-result.json'
 $historyDir   = Join-Path $settingsDir 'history'
 $historyPath  = Join-Path $settingsDir 'history.json'
 
-$script:appVersion    = '2.1.10'
+$script:appVersion    = '2.2.0'
 $script:githubRepo    = 'wxrrry/ESLL-WinHealthAudit'
 $script:updateCache   = $null
 $script:updateCacheAt = [datetime]::MinValue
@@ -109,10 +109,15 @@ function Get-UpdateInfo([bool]$force = $false) {
         $hasUpdate = (Compare-SemVer $latestVer $script:appVersion) -gt 0
 
         $setupUrl = ''
+        $sha256Url = ''
         if ($rel.assets) {
             $exeAsset = $rel.assets | Where-Object { $_.name -match 'Setup.*\.exe$' -or $_.name -match '\.exe$' } | Select-Object -First 1
             if ($exeAsset -and $exeAsset.browser_download_url) {
                 $setupUrl = [string]$exeAsset.browser_download_url
+            }
+            $sumAsset = $rel.assets | Where-Object { $_.name -match 'SHA256SUMS' } | Select-Object -First 1
+            if ($sumAsset -and $sumAsset.browser_download_url) {
+                $sha256Url = [string]$sumAsset.browser_download_url
             }
         }
         $pageUrl = if ($rel.html_url) { [string]$rel.html_url } else { "https://github.com/$($script:githubRepo)/releases/latest" }
@@ -128,6 +133,7 @@ function Get-UpdateInfo([bool]$force = $false) {
             body        = [string]$rel.body
             url         = $pageUrl
             downloadUrl = $setupUrl
+            sha256Url   = $sha256Url
             publishedAt = [string]$rel.published_at
         }
         $script:updateCache = $res
@@ -931,6 +937,50 @@ function Handle-Request($stream, [string]$method, [string]$target, [string]$body
         '/api/update-check' {
             $forceUpd = ($query -match '(^|&)force=1')
             Send-Json $stream (Get-UpdateInfo $forceUpd)
+        }
+
+        '/api/update-download' {
+            try {
+                $bObj = $null
+                if ($bodyText) { $bObj = $bodyText | ConvertFrom-Json }
+                $dlUrl = if ($bObj -and $bObj.downloadUrl) { [string]$bObj.downloadUrl } else { '' }
+                $sumUrl = if ($bObj -and $bObj.sha256Url) { [string]$bObj.sha256Url } else { '' }
+                $verStr = if ($bObj -and $bObj.version) { ([string]$bObj.version -replace '[^0-9A-Za-z._-]', '') } else { 'latest' }
+                $allowed = '^https://(github\.com/wxrrry/ESLL-WinHealthAudit|objects\.githubusercontent\.com|release-assets\.githubusercontent\.com)/'
+                if (-not ($dlUrl -match $allowed) -or ($dlUrl -notmatch '\.exe(\?|$)')) {
+                    Send-Json $stream ([pscustomobject]@{ ok = $false; error = 'Invalid installer URL' })
+                    return
+                }
+                try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13 } catch {
+                    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+                }
+                $dest = Join-Path $env:TEMP "WinHealthAudit-Setup-$verStr.exe"
+                Invoke-WebRequest -Uri $dlUrl -OutFile $dest -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+                $actualHash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLower()
+                $verified = $false
+                if ($sumUrl -and ($sumUrl -match $allowed)) {
+                    $sumText = (Invoke-WebRequest -Uri $sumUrl -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop).Content
+                    $expectedHash = ''
+                    foreach ($line in ($sumText -split "`r?`n")) {
+                        if ($line -match '^\s*([a-fA-F0-9]{64})\s+\*?WinHealthAudit-Setup\.exe\s*$') {
+                            $expectedHash = $Matches[1].ToLower()
+                            break
+                        }
+                    }
+                    if ($expectedHash) {
+                        if ($actualHash -ne $expectedHash) {
+                            Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
+                            Send-Json $stream ([pscustomobject]@{ ok = $false; error = "SHA-256 mismatch (expected $expectedHash, got $actualHash)" })
+                            return
+                        }
+                        $verified = $true
+                    }
+                }
+                Start-Process -FilePath $dest
+                Send-Json $stream ([pscustomobject]@{ ok = $true; verified = $verified; sha256 = $actualHash; path = $dest })
+            } catch {
+                Send-Json $stream ([pscustomobject]@{ ok = $false; error = $_.Exception.Message })
+            }
         }
 
         '/api/release-history' {

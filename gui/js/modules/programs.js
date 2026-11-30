@@ -1,7 +1,7 @@
 (function () {
   const { t, esc, api, runJob } = WHA;
 
-  async function render(root) {
+  async function render(root, opts) {
     root.innerHTML = `
       <div class="mod-head">
         <div>
@@ -304,7 +304,7 @@
     }
 
     root.querySelectorAll('.subtab').forEach(b => b.onclick = () => loadTab(b.getAttribute('data-ptab')));
-    loadTab('rem');
+    loadTab((opts && opts.tab) || 'rem');
   }
 
   WHA.registerModule('programs', { render });

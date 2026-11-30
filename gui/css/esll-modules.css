@@ -552,6 +552,47 @@
   background: transparent;
 }
 
+/* Command Palette (Ctrl+K) */
+.wha-cmdk-input {
+  width: 100%;
+  background: rgba(255,255,255,.04);
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  padding: 11px 14px;
+  color: #fff;
+  font-size: 13.5px;
+  outline: none;
+  margin-bottom: 12px;
+}
+.wha-cmdk-input:focus { border-color: rgba(255,255,255,.35); }
+.wha-cmdk-list {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wha-cmdk-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: background .12s ease, border-color .12s ease;
+}
+.wha-cmdk-item:hover,
+.wha-cmdk-item.active {
+  background: rgba(255,255,255,.08);
+  border-color: rgba(255,255,255,.18);
+}
+
 /* Settings Panel -> Popover attached to right Settings button */
 #settings-panel.panel {
   position: absolute;

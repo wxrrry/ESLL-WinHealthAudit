@@ -42,34 +42,52 @@ function Get-OverviewCounts {
     return [pscustomobject]@{ ok = $true; programs = $progCount; drivers = $drvCount }
 }
 
+$script:staticHwCache = $null
+
 function Get-SystemOverview {
-    $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue | Select-Object -First 1
-    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue | Select-Object -First 1
-    $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
-    $board = Get-CimInstance Win32_BaseBoard -ErrorAction SilentlyContinue | Select-Object -First 1
-    $bios = Get-CimInstance Win32_BIOS -ErrorAction SilentlyContinue | Select-Object -First 1
-    $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object {
-        [pscustomobject]@{
-            name = $_.Name
-            driver = $_.DriverVersion
-            vramMB = if ($_.AdapterRAM) { [math]::Round($_.AdapterRAM / 1MB) } else { 0 }
-            res = if ($_.CurrentHorizontalResolution) { "$($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution) @ $($_.CurrentRefreshRate)Hz" } else { '' }
+    if (-not $script:staticHwCache) {
+        $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue | Select-Object -First 1
+        $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+        $board = Get-CimInstance Win32_BaseBoard -ErrorAction SilentlyContinue | Select-Object -First 1
+        $bios = Get-CimInstance Win32_BIOS -ErrorAction SilentlyContinue | Select-Object -First 1
+        $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object {
+            [pscustomobject]@{
+                name = $_.Name
+                driver = $_.DriverVersion
+                vramMB = if ($_.AdapterRAM) { [math]::Round($_.AdapterRAM / 1MB) } else { 0 }
+                res = if ($_.CurrentHorizontalResolution) { "$($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution) @ $($_.CurrentRefreshRate)Hz" } else { '' }
+            }
+        })
+        $chassis = Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue | Select-Object -First 1
+        $isLaptop = $false
+        if ($chassis -and $chassis.ChassisTypes) {
+            foreach ($t in $chassis.ChassisTypes) {
+                if ($t -in @(8,9,10,11,12,14,18,21,30,31,32)) { $isLaptop = $true }
+            }
         }
-    })
+        $script:staticHwCache = [pscustomobject]@{
+            cs = $cs
+            cpu = $cpu
+            board = $board
+            bios = $bios
+            gpus = $gpus
+            isLaptop = $isLaptop
+        }
+    }
+    $hw = $script:staticHwCache
+    $cs = $hw.cs
+    $cpu = $hw.cpu
+    $board = $hw.board
+    $bios = $hw.bios
+    $gpus = $hw.gpus
+    $isLaptop = $hw.isLaptop
+    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue | Select-Object -First 1
 
     $ramTotalGB = if ($cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
     $ramFreeGB = if ($os.FreePhysicalMemory) { [math]::Round(($os.FreePhysicalMemory * 1KB) / 1GB, 1) } else { 0 }
     $uptimeHours = 0
     if ($os.LastBootUpTime) {
         $uptimeHours = [math]::Round(((Get-Date) - $os.LastBootUpTime).TotalHours, 1)
-    }
-
-    $chassis = Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue | Select-Object -First 1
-    $isLaptop = $false
-    if ($chassis -and $chassis.ChassisTypes) {
-        foreach ($t in $chassis.ChassisTypes) {
-            if ($t -in @(8,9,10,11,12,14,18,21,30,31,32)) { $isLaptop = $true }
-        }
     }
 
     $displays = @()

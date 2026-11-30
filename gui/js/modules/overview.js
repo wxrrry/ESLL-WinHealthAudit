@@ -10,15 +10,13 @@
 
     if (!ov || !tel) {
       root.innerHTML = `<div class="mod-head"><div><div class="mod-title">${t('Loading PC profile...', 'Загрузка профиля ПК...')}</div></div></div>`;
-      const [rOv, rTel, rCnt, rSec] = await Promise.all([
+      const [rOv, rTel, rSec] = await Promise.all([
         api('system', 'overview'),
         api('system', 'telemetry'),
-        api('system', 'overview_counts'),
         api('privacy', 'overview')
       ]);
       ov = cache.ov = rOv;
       tel = cache.tel = rTel;
-      cnt = cache.ovCounts = rCnt;
       sec = cache.sec = rSec;
     } else {
       // Instant render from cache; refresh live telemetry quietly in background
@@ -55,9 +53,10 @@
           <div class="mod-sub">${ov.isLaptop ? t('Laptop', 'Ноутбук') : t('Desktop', 'ПК')}, ${esc(ov.manufacturer || '')} ${esc(ov.model || '')}. ${esc(ov.os)}</div>
         </div>
         <div class="bento-kpis">
-          <div class="bento-kpi" onclick="WHA.switchModule('drivers')"><b>${drv.count || 0}</b><span>${t('drivers', 'драйверов')}</span></div>
-          <div class="bento-kpi" onclick="WHA.switchModule('programs')"><b>${prg.count || 0}</b><span>${t('programs', 'программ')}</span></div>
+          <div class="bento-kpi" onclick="WHA.switchModule('drivers')"><b id="ov-kpi-drv">${cnt ? drv.count : '…'}</b><span>${t('drivers', 'драйверов')}</span></div>
+          <div class="bento-kpi" onclick="WHA.switchModule('programs')"><b id="ov-kpi-prg">${cnt ? prg.count : '…'}</b><span>${t('programs', 'программ')}</span></div>
           <div class="bento-kpi" onclick="WHA.switchModule('storage')"><b>${cDrive ? Number(cDrive.freeGB).toFixed(1) : '—'}</b><span>${t('GB free on C:', 'ГБ свободно C:')}</span></div>
+          <button class="pill small" id="ov-export-btn" style="align-self:center;margin-left:4px" title="${t('Export PC Profile (Markdown)', 'Экспорт профиля ПК (Markdown)')}">${t('Export Profile', 'Экспорт профиля')}</button>
         </div>
       </div>
 
@@ -374,6 +373,64 @@
     root.querySelectorAll('[data-periph]').forEach(el => {
       el.onclick = () => openPeriphModal(el.getAttribute('data-periph'));
     });
+
+    if (!cnt) {
+      api('system', 'overview_counts').then(rCnt => {
+        if (rCnt && rCnt.ok) {
+          cache.ovCounts = cnt = rCnt;
+          const dEl = root.querySelector('#ov-kpi-drv');
+          const pEl = root.querySelector('#ov-kpi-prg');
+          if (dEl) dEl.textContent = rCnt.drivers || 0;
+          if (pEl) pEl.textContent = rCnt.programs || 0;
+        }
+      });
+    }
+
+    function exportPcProfile() {
+      const tCur = cache.tel || tel || {};
+      const pCur = cache.periph || periph || {};
+      const gCur = tCur.gpu || gpu0 || {};
+      const lines = [
+        `# WinHealthAudit \\\\ ESLL — PC Profile (${ov.hostname || 'PC'})`,
+        `Generated: ${new Date().toISOString()}`,
+        '',
+        '## System',
+        `- **Host / User**: ${ov.hostname || '—'} / ${ov.user || '—'}`,
+        `- **Type / Model**: ${ov.isLaptop ? 'Laptop' : 'Desktop'} — ${ov.manufacturer || ''} ${ov.model || ''}`.trim(),
+        `- **Motherboard**: ${ov.board || '—'}`,
+        `- **BIOS**: ${ov.bios || '—'}`,
+        `- **OS**: ${ov.os || '—'}`,
+        `- **Uptime**: ${ov.uptimeHours} h`,
+        '',
+        '## Hardware',
+        `- **CPU**: ${ov.cpu ? `${ov.cpu.name} (${ov.cpu.cores}C/${ov.cpu.threads}T)` : '—'}`,
+        `- **GPU**: ${gCur.name || gpu0.name || '—'}${gCur.vramTotalMB ? ` (${gCur.vramTotalMB} MB VRAM)` : ''}${gpu0.driver ? ` — Driver ${gpu0.driver}` : ''}`,
+        `- **RAM**: ${ov.ram ? `${ov.ram.totalGB} GB (${ov.ram.usedGB} GB used, ${ov.ram.pct}%)` : '—'}`,
+        `- **Displays**: ${(ov.displays || []).map(d => `${d.name} ${d.width}x${d.height}${d.primary ? ' [Primary]' : ''}`).join(', ') || '—'}`,
+        '',
+        '## Storage',
+        ...(tCur.disks || []).map(d => `- **${d.drive}** ${d.label || ''}: ${Number(d.freeGB).toFixed(1)} GB free / ${Number(d.totalGB).toFixed(1)} GB (${d.fs})`),
+        ...(tCur.physDisks || []).map(p => `- **${p.name}**: ${p.sizeGB} GB · ${p.media} · ${p.health}`),
+        '',
+        '## Connected Peripherals',
+        `- **Headphones**: ${pCur.headphones || '—'}`,
+        `- **Microphone**: ${pCur.microphone || '—'}`,
+        `- **Mouse**: ${pCur.mouse || '—'}`,
+        `- **Keyboard**: ${pCur.keyboard || '—'}`
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `WinHealthAudit-Profile-${(ov.hostname || 'PC').replace(/[^a-zA-Z0-9_-]/g, '_')}.md`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      if (WHA.toast) WHA.toast(t('PC Profile exported', 'Профиль ПК экспортирован'));
+    }
+
+    const expBtn = root.querySelector('#ov-export-btn');
+    if (expBtn) expBtn.onclick = exportPcProfile;
+    window.WHA_EXPORT_PROFILE = exportPcProfile;
 
     if (!cache.periph) {
       api('system', 'peripherals').then(r => {

@@ -457,7 +457,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:14px">
               <div style="display:flex;align-items:center;gap:8px">
                 <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.1.10 · ESLL</button>
+                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.2.0 · ESLL</button>
               </div>
               <button class="pill small" id="set-close-x" style="padding:0 8px;height:24px;line-height:22px">✕</button>
             </div>
@@ -539,7 +539,8 @@
           </div>
         </div>
 
-        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.1.10 (History & updates)">v2.1.10</button>
+        <button class="pill small" id="hdr-cmdk-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.72);font-size:11.5px;padding:0 10px;height:32px;line-height:30px;letter-spacing:.3px" title="Quick Search (Ctrl+K)">⌘K / Ctrl+K</button>
+        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.2.0 (History & updates)">v2.2.0</button>
       </div>
     </header>
 
@@ -2084,11 +2085,12 @@
         <div class="mod-title" style="font-size:20px;margin-bottom:6px">${isRu ? "Доступно обновление" : "Update Available"}</div>
         <div class="mod-sub" style="margin-bottom:14px">${escHtml(info.name || ("WinHealthAudit v" + info.latest))}</div>
         ${notesRaw ? `<div style="font-size:13px;line-height:1.5;background:rgba(255,255,255,.03);border:1px solid var(--hair);padding:14px 16px;border-radius:10px;max-height:260px;overflow:auto;margin:0 0 16px">${renderMarkdown(notesRaw)}</div>` : ""}
+        <div id="upd-status" class="esll-meta" style="display:none;margin-bottom:12px;padding:9px 12px;border:1px solid var(--hair);border-radius:8px;background:rgba(255,255,255,.03)"></div>
         <div class="mod-actions" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
           <button class="pill small" id="upd-skip">${isRu ? "Пропустить версию" : "Skip version"}</button>
           <button class="pill small" id="upd-later">${isRu ? "Позже" : "Later"}</button>
           <button class="pill small" id="upd-gh">${isRu ? "GitHub Release" : "GitHub Release"}</button>
-          <button class="pill solid" id="upd-install">${isRu ? "Установить обновление" : "Download & Install"}</button>
+          <button class="pill solid" id="upd-install">${isRu ? "Скачать и проверить SHA-256" : "Download & Verify"}</button>
         </div>
       </div>
     `;
@@ -2112,14 +2114,65 @@
       back.remove();
     };
     back.querySelector("#upd-gh").onclick = () => openUrl(info.url);
-    back.querySelector("#upd-install").onclick = () => {
-      openUrl(info.downloadUrl || info.url);
-      back.remove();
+    back.querySelector("#upd-install").onclick = async () => {
+      const btn = back.querySelector("#upd-install");
+      const st = back.querySelector("#upd-status");
+      if (!info.downloadUrl || !info.downloadUrl.endsWith(".exe")) {
+        openUrl(info.downloadUrl || info.url);
+        back.remove();
+        return;
+      }
+      btn.disabled = true;
+      st.style.display = "block";
+      st.textContent = isRu ? "Скачивание установщика и проверка SHA-256..." : "Downloading installer & verifying SHA-256...";
+      try {
+        const res = await fetch("/api/update-download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ downloadUrl: info.downloadUrl, sha256Url: info.sha256Url || "", version: info.latest || "" })
+        }).then(x => x.json());
+        if (res && res.ok) {
+          st.textContent = (res.verified
+            ? (isRu ? "SHA-256 подтверждён! Запуск установщика: " : "SHA-256 verified! Launching installer: ")
+            : (isRu ? "Загружено! Запуск установщика: " : "Downloaded! Launching installer: ")) + (res.sha256 ? res.sha256.slice(0, 16) + "…" : "");
+          setTimeout(() => back.remove(), 1800);
+        } else {
+          st.textContent = (isRu ? "Ошибка: " : "Error: ") + ((res && res.error) || "Download failed");
+          btn.disabled = false;
+        }
+      } catch (e) {
+        st.textContent = (isRu ? "Ошибка сети: " : "Network error: ") + e.message;
+        btn.disabled = false;
+      }
     };
   }
 
   function getBuiltinReleaseNotes() {
     return [
+      {
+        tag: "v2.2.0",
+        version: "2.2.0",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.2.0
+
+## What's New
+- **Command Palette (Ctrl+K)**: Instant global search across all 11 modules, device telemetry panels, tester tabs, cached programs, and quick actions with keyboard navigation.
+- **SHA-256 Verified In-App Updater**: Downloads \`WinHealthAudit-Setup.exe\` directly and verifies its SHA-256 hash against \`SHA256SUMS.txt\` before launching the installer.
+- **Even Faster Cold Start**: Moved \`overview_counts\` (driver & program registry scan) out of the blocking Overview startup path and added static hardware CIM caching.
+- **One-Click PC Profile Export**: Export a complete Markdown PC Passport (hardware, storage, displays, peripherals) directly from Overview or Ctrl+K.
+- **CI Pipeline Modernization**: Updated GitHub Actions (\`checkout@v7\`, \`upload-artifact@v7\`, \`download-artifact@v8\`) for Node 24 runner compatibility.
+
+<details>
+<summary>Русская версия</summary>
+
+## Что нового в v2.2.0
+- **Быстрый поиск (Ctrl+K)**: Глобальная командная палитра для мгновенного перехода к модулям, разделам мониторинга, тестам устройств, программам и быстрым действиям с клавиатуры.
+- **Проверка SHA-256 при обновлении**: Встроенный апдейтер скачивает установщик и автоматически сверяет его контрольную сумму по \`SHA256SUMS.txt\` перед запуском.
+- **Ещё быстрее холодный старт**: Подсчёт драйверов и программ вынесен в фоновую загрузку, а статичные данные железа (материнская плата, BIOS, CPU, GPU) кэшируются в памяти.
+- **Экспорт профиля ПК в один клик**: Кнопка «Экспорт профиля» на Главной (и в Ctrl+K) сохраняет полный паспорт ПК в Markdown.
+- **Обновление CI-пайплайна**: Версии GitHub Actions обновлены до актуальных (\`checkout@v7\`, \`upload-artifact@v7\`, \`download-artifact@v8\`).
+
+</details>`
+      },
       {
         tag: "v2.1.10",
         version: "2.1.10",
@@ -2334,7 +2387,7 @@ First public release: a read-only Windows health report in one executable — ni
     back.querySelector("#rhm-close").onclick = () => back.remove();
 
     let items = [];
-    let currentVer = "2.1.10";
+    let currentVer = "2.2.0";
     try {
       const data = await fetch("/api/release-history").then(r => r.json());
       if (data && data.items && data.items.length) {
@@ -2397,7 +2450,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   async function showWhatsNewModal(ver) {
     const isRu = (window.WHA_LANG === "ru");
-    const currentVer = ver || "2.1.10";
+    const currentVer = ver || "2.2.0";
     let notes = "";
 
     try {
@@ -2463,7 +2516,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   // Automatic "What's New in this version" after install or update
   async function checkWhatsNewPrompt() {
-    const currentVer = "2.1.10";
+    const currentVer = "2.2.0";
     const seenVer = localStorage.getItem("wha_seen_version");
     if (seenVer !== currentVer) {
       localStorage.setItem("wha_seen_version", currentVer);
@@ -2499,6 +2552,117 @@ First public release: a read-only Windows health report in one executable — ni
   };
   const hdrVerPill = document.getElementById("hdr-ver-pill");
   if (hdrVerPill) hdrVerPill.onclick = () => showReleaseHistoryModal();
+
+  function openCommandPalette() {
+    const old = document.getElementById("wha-cmdk-modal");
+    if (old) { old.remove(); return; }
+    const isRu = (window.WHA_LANG === "ru");
+    const items = [
+      { title: isRu ? "Главная (Обзор ПК)" : "Overview (PC Profile)", sub: isRu ? "Модуль" : "Module", kw: "overview home pc gpu cpu ram", run: () => WHA.switchModule("overview") },
+      { title: isRu ? "Аудит системы" : "System Audit", sub: isRu ? "Модуль" : "Module", kw: "audit health scan report", run: () => WHA.switchModule("audit") },
+      { title: isRu ? "Монитор ресурсов" : "Live Monitor", sub: isRu ? "Модуль" : "Module", kw: "monitor live cpu gpu ram network", run: () => WHA.switchModule("monitor") },
+      { title: isRu ? "Монитор → Видеокарта (GPU)" : "Monitor → Graphics (GPU)", sub: isRu ? "Фокус" : "Focus", kw: "gpu vram temp nvidia amd", run: () => WHA.switchModule("monitor", { focus: "gpu" }) },
+      { title: isRu ? "Монитор → Процессор (CPU)" : "Monitor → Processor (CPU)", sub: isRu ? "Фокус" : "Focus", kw: "cpu clock cores processes", run: () => WHA.switchModule("monitor", { focus: "cpu" }) },
+      { title: isRu ? "Монитор → Сеть и DNS" : "Monitor → Network & DNS", sub: isRu ? "Фокус" : "Focus", kw: "network wifi dns ping ip", run: () => WHA.switchModule("monitor", { focus: "network" }) },
+      { title: isRu ? "Драйверы и устройства" : "Drivers & Devices", sub: isRu ? "Модуль" : "Module", kw: "drivers pnp backup", run: () => WHA.switchModule("drivers") },
+      { title: isRu ? "Программы и пакеты" : "Programs Hub", sub: isRu ? "Модуль" : "Module", kw: "programs uninstall apps", run: () => WHA.switchModule("programs") },
+      { title: isRu ? "Обновления программ (winget)" : "Check Program Updates (winget)", sub: isRu ? "Программы" : "Programs", kw: "winget updates outdated upgrade", run: () => WHA.switchModule("programs", { tab: "upd" }) },
+      { title: isRu ? "Накопители и диски" : "Storage & Disks", sub: isRu ? "Модуль" : "Module", kw: "storage disk ssd nvme smart", run: () => WHA.switchModule("storage") },
+      { title: isRu ? "Оптимизация и очистка" : "Optimizer & Cleanup", sub: isRu ? "Модуль" : "Module", kw: "optimizer clean startup services", run: () => WHA.switchModule("optimizer") },
+      { title: isRu ? "Приватность и порты" : "Privacy & Ports", sub: isRu ? "Модуль" : "Module", kw: "privacy telemetry ports security", run: () => WHA.switchModule("privacy") },
+      { title: isRu ? "Тест производительности (Benchmark)" : "PC Benchmark", sub: isRu ? "Модуль" : "Module", kw: "benchmark cpu memory disk score", run: () => WHA.switchModule("benchmark") },
+      { title: isRu ? "Тестер устройств → Клавиатура" : "Device Tester → Keyboard", sub: isRu ? "Тестер" : "Tester", kw: "tester keyboard keys", run: () => WHA.switchModule("tester", { tab: "kbd" }) },
+      { title: isRu ? "Тестер устройств → Мышь" : "Device Tester → Mouse", sub: isRu ? "Тестер" : "Tester", kw: "tester mouse polling dpi", run: () => WHA.switchModule("tester", { tab: "mse" }) },
+      { title: isRu ? "Тестер устройств → Экран" : "Device Tester → Display", sub: isRu ? "Тестер" : "Tester", kw: "tester display monitor pixels", run: () => WHA.switchModule("tester", { tab: "scr" }) },
+      { title: isRu ? "Тестер устройств → Аудио и микрофон" : "Device Tester → Audio & Mic", sub: isRu ? "Тестер" : "Tester", kw: "tester audio headphones microphone", run: () => WHA.switchModule("tester", { tab: "aud" }) },
+      { title: isRu ? "Задачи и автоматизация" : "Automation & Tasks", sub: isRu ? "Модуль" : "Module", kw: "automation tasks schedule", run: () => WHA.switchModule("automation") },
+      { title: isRu ? "Экспорт профиля ПК (Markdown)" : "Export PC Profile (Markdown)", sub: isRu ? "Действие" : "Action", kw: "export profile passport markdown", run: () => { if (window.WHA_EXPORT_PROFILE) window.WHA_EXPORT_PROFILE(); else WHA.switchModule("overview"); } },
+      { title: isRu ? "История версий и изменений" : "Release History & Changelog", sub: isRu ? "Действие" : "Action", kw: "changelog history release version", run: () => showReleaseHistoryModal() },
+      { title: isRu ? "Проверить обновления на GitHub" : "Check for Updates on GitHub", sub: isRu ? "Действие" : "Action", kw: "update github sha256", run: () => checkAppUpdate(true) }
+    ];
+
+    if (WHA && WHA.cache && WHA.cache.programs && Array.isArray(WHA.cache.programs.items)) {
+      WHA.cache.programs.items.slice(0, 200).forEach(p => {
+        if (p && p.name) {
+          items.push({ title: p.name, sub: p.version || (isRu ? "Программа" : "Program"), kw: (p.publisher || "") + " program app", run: () => WHA.switchModule("programs") });
+        }
+      });
+    }
+
+    const back = document.createElement("div");
+    back.id = "wha-cmdk-modal";
+    back.className = "wha-modal-back";
+    back.innerHTML = `
+      <div class="wha-modal" style="max-width:560px;padding:18px 20px">
+        <input class="wha-cmdk-input" id="cmdk-q" placeholder="${isRu ? "Поиск модуля, устройства, программы или действия..." : "Search module, device, program, or action..."}" autocomplete="off">
+        <div class="wha-cmdk-list" id="cmdk-list"></div>
+        <div class="esll-meta" style="margin-top:10px;display:flex;justify-content:space-between">
+          <span>↑↓ ${isRu ? "выбор" : "navigate"} · Enter ${isRu ? "открыть" : "open"}</span>
+          <span>Esc ${isRu ? "закрыть" : "close"}</span>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(back);
+
+    const inp = back.querySelector("#cmdk-q");
+    const listEl = back.querySelector("#cmdk-list");
+    let idx = 0;
+    let filtered = items.slice(0, 14);
+
+    const escH = (s) => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    const draw = () => {
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="esll-meta" style="padding:14px;text-align:center">${isRu ? "Ничего не найдено" : "No matches found"}</div>`;
+        return;
+      }
+      if (idx >= filtered.length) idx = 0;
+      if (idx < 0) idx = filtered.length - 1;
+      listEl.innerHTML = filtered.map((it, i) => `
+        <button class="wha-cmdk-item${i === idx ? " active" : ""}" data-ci="${i}">
+          <span style="font-size:13px">${escH(it.title)}</span>
+          <span class="badge" style="font-size:10px">${escH(it.sub)}</span>
+        </button>
+      `).join("");
+      listEl.querySelectorAll("[data-ci]").forEach(b => {
+        b.onclick = () => {
+          const item = filtered[Number(b.getAttribute("data-ci"))];
+          back.remove();
+          if (item && item.run) item.run();
+        };
+      });
+      const act = listEl.querySelector(".wha-cmdk-item.active");
+      if (act) act.scrollIntoView({ block: "nearest" });
+    };
+
+    inp.oninput = () => {
+      const q = inp.value.trim().toLowerCase();
+      filtered = q ? items.filter(it => (it.title + " " + it.sub + " " + it.kw).toLowerCase().includes(q)).slice(0, 16) : items.slice(0, 14);
+      idx = 0;
+      draw();
+    };
+    inp.onkeydown = (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); idx++; draw(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); idx--; draw(); }
+      else if (e.key === "Enter") {
+        e.preventDefault();
+        const item = filtered[idx];
+        back.remove();
+        if (item && item.run) item.run();
+      } else if (e.key === "Escape") { back.remove(); }
+    };
+    back.onclick = (e) => { if (e.target === back) back.remove(); };
+    draw();
+    setTimeout(() => inp.focus(), 10);
+  }
+
+  const hdrCmdkPill = document.getElementById("hdr-cmdk-pill");
+  if (hdrCmdkPill) hdrCmdkPill.onclick = () => openCommandPalette();
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K" || e.code === "KeyK")) {
+      e.preventDefault();
+      openCommandPalette();
+    }
+  });
 
   checkWhatsNewPrompt();
 
