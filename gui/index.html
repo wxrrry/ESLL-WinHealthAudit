@@ -457,7 +457,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:14px">
               <div style="display:flex;align-items:center;gap:8px">
                 <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.2.0 · ESLL</button>
+                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.2.1 · ESLL</button>
               </div>
               <button class="pill small" id="set-close-x" style="padding:0 8px;height:24px;line-height:22px">✕</button>
             </div>
@@ -540,7 +540,7 @@
         </div>
 
         <button class="pill small" id="hdr-cmdk-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.72);font-size:11.5px;padding:0 10px;height:32px;line-height:30px;letter-spacing:.3px" title="Quick Search (Ctrl+K)">⌘K / Ctrl+K</button>
-        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.2.0 (History & updates)">v2.2.0</button>
+        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.2.1 (History & updates)">v2.2.1</button>
       </div>
     </header>
 
@@ -2150,6 +2150,26 @@
   function getBuiltinReleaseNotes() {
     return [
       {
+        tag: "v2.2.1",
+        version: "2.2.1",
+        notes: `# WinHealthAudit \\\\ ESLL — v2.2.1
+
+## What's New
+- **Per-Monitor DPI Awareness (Sharp 4K Rendering)**: Enabled \`PerMonitorV2\` DPI awareness in the WebView2 launcher so text, icons, and UI render crystal-clear on 4K TVs and high-DPI vertical displays instead of blurry bitmap scaling.
+- **F11 Fullscreen Toggle**: Pressing \`F11\` now smoothly toggles borderless fullscreen mode on the active monitor (including vertical 4K screens) and restores the window on second press.
+- **Vertical Display Sizing**: Initial window dimensions now adapt to the active screen working area so the app never overflows portrait monitors.
+
+<details>
+<summary>Русская версия</summary>
+
+## Что нового в v2.2.1
+- **Чёткий рендеринг на 4K и HiDPI (Per-Monitor DPI v2)**: В лаунчер WebView2 добавлена поддержка \`PerMonitorV2\` DPI Awareness — интерфейс и шрифты теперь отображаются максимально чётко на 4K-телевизорах и вертикальных экранах без мыльного масштабирования Windows.
+- **Полноэкранный режим по F11**: Нажатие \`F11\` теперь разворачивает приложение в безрамочный полный экран на текущем мониторе и возвращает обратно при повторном нажатии.
+- **Адаптация под вертикальные экраны**: Начальный размер окна автоматически подстраивается под рабочую область экрана.
+
+</details>`
+      },
+      {
         tag: "v2.2.0",
         version: "2.2.0",
         notes: `# WinHealthAudit \\\\ ESLL — v2.2.0
@@ -2387,7 +2407,7 @@ First public release: a read-only Windows health report in one executable — ni
     back.querySelector("#rhm-close").onclick = () => back.remove();
 
     let items = [];
-    let currentVer = "2.2.0";
+    let currentVer = "2.2.1";
     try {
       const data = await fetch("/api/release-history").then(r => r.json());
       if (data && data.items && data.items.length) {
@@ -2450,7 +2470,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   async function showWhatsNewModal(ver) {
     const isRu = (window.WHA_LANG === "ru");
-    const currentVer = ver || "2.2.0";
+    const currentVer = ver || "2.2.1";
     let notes = "";
 
     try {
@@ -2516,7 +2536,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   // Automatic "What's New in this version" after install or update
   async function checkWhatsNewPrompt() {
-    const currentVer = "2.2.0";
+    const currentVer = "2.2.1";
     const seenVer = localStorage.getItem("wha_seen_version");
     if (seenVer !== currentVer) {
       localStorage.setItem("wha_seen_version", currentVer);
@@ -2661,6 +2681,11 @@ First public release: a read-only Windows health report in one executable — ni
     if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K" || e.code === "KeyK")) {
       e.preventDefault();
       openCommandPalette();
+    } else if (e.key === "F11") {
+      if (window.chrome && window.chrome.webview) {
+        e.preventDefault();
+        window.chrome.webview.postMessage("toggle-fullscreen");
+      }
     }
   });
 

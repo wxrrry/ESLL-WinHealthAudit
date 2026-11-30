@@ -29,9 +29,36 @@ namespace WinHealthAudit.Window
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+        [DllImport("user32.dll")]
+        private static extern bool SetProcessDpiAwarenessContext(IntPtr dpiContext);
+
+        [DllImport("shcore.dll")]
+        private static extern int SetProcessDpiAwareness(int awareness);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetProcessDPIAware();
+
+        private static void EnableDpiAwareness()
+        {
+            try
+            {
+                // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+                if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return;
+            }
+            catch { }
+            try
+            {
+                // PROCESS_PER_MONITOR_DPI_AWARE = 2
+                if (SetProcessDpiAwareness(2) == 0) return;
+            }
+            catch { }
+            try { SetProcessDPIAware(); } catch { }
+        }
+
         [STAThread]
         private static int Main()
         {
+            EnableDpiAwareness();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             try
@@ -94,20 +121,67 @@ namespace WinHealthAudit.Window
             OpenStandaloneWindow(appRoot);
         }
 
+        private static bool _isFullscreen;
+        private static FormBorderStyle _prevBorder = FormBorderStyle.Sizable;
+        private static FormWindowState _prevState = FormWindowState.Normal;
+        private static Rectangle _prevBounds;
+
+        private static void ToggleFullscreen(Form form)
+        {
+            if (form == null || form.IsDisposed) return;
+            if (!_isFullscreen)
+            {
+                _prevBorder = form.FormBorderStyle;
+                _prevState = form.WindowState;
+                _prevBounds = form.Bounds;
+                form.WindowState = FormWindowState.Normal;
+                form.FormBorderStyle = FormBorderStyle.None;
+                form.Bounds = Screen.FromControl(form).Bounds;
+                _isFullscreen = true;
+            }
+            else
+            {
+                form.FormBorderStyle = _prevBorder;
+                form.WindowState = FormWindowState.Normal;
+                if (_prevBounds.Width > 0 && _prevBounds.Height > 0)
+                    form.Bounds = _prevBounds;
+                if (_prevState == FormWindowState.Maximized)
+                    form.WindowState = FormWindowState.Maximized;
+                _isFullscreen = false;
+            }
+        }
+
         private static void OpenStandaloneWindow(string appRoot)
         {
             var url = "http://127.0.0.1:" + _port + "/";
             try
             {
+                var wa = Screen.PrimaryScreen != null ? Screen.PrimaryScreen.WorkingArea : new Rectangle(0, 0, 1380, 860);
+                var initW = Math.Min(1380, Math.Max(760, wa.Width - 40));
+                var initH = Math.Min(860, Math.Max(560, wa.Height - 40));
+                var minW = Math.Min(920, Math.Max(640, wa.Width - 40));
+                var minH = Math.Min(640, Math.Max(480, wa.Height - 40));
+
                 var form = new Form
                 {
                     Text = "WinHealthAudit \\\\ ESLL",
-                    Width = 1380,
-                    Height = 860,
-                    MinimumSize = new Size(1024, 660),
+                    Width = initW,
+                    Height = initH,
+                    MinimumSize = new Size(minW, minH),
                     StartPosition = FormStartPosition.CenterScreen,
                     BackColor = Color.Black,
-                    ForeColor = Color.White
+                    ForeColor = Color.White,
+                    KeyPreview = true
+                };
+
+                form.KeyDown += (s, e) =>
+                {
+                    if (e.KeyCode == Keys.F11)
+                    {
+                        e.Handled = true;
+                        e.SuppressKeyPress = true;
+                        ToggleFullscreen(form);
+                    }
                 };
 
                 try
@@ -147,6 +221,24 @@ namespace WinHealthAudit.Window
                         webView.CoreWebView2.Settings.AreBrowserAcceleratorKeysEnabled = false;
                         webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
                         webView.CoreWebView2.Settings.IsZoomControlEnabled = false;
+                        webView.KeyDown += (ks, ke) =>
+                        {
+                            if (ke.KeyCode == Keys.F11)
+                            {
+                                ke.Handled = true;
+                                ke.SuppressKeyPress = true;
+                                ToggleFullscreen(form);
+                            }
+                        };
+                        webView.CoreWebView2.WebMessageReceived += (ws, we) =>
+                        {
+                            try
+                            {
+                                if (we.TryGetWebMessageAsString() == "toggle-fullscreen")
+                                    form.BeginInvoke((Action)(() => ToggleFullscreen(form)));
+                            }
+                            catch { }
+                        };
                         webView.CoreWebView2.Navigate(url);
                     }
                     catch
