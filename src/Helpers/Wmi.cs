@@ -16,7 +16,7 @@ namespace WinHealthAudit.Helpers
             {
                 foreach (ManagementBaseObject item in results)
                 {
-                    rows.Add(Copy(item));
+                    using (item) rows.Add(Copy(item));
                 }
             }
 
@@ -25,8 +25,13 @@ namespace WinHealthAudit.Helpers
 
         public static Dictionary<string, object> First(string scope, string wql)
         {
-            var rows = Query(scope, wql);
-            return rows.Count > 0 ? rows[0] : null;
+            using (var searcher = new ManagementObjectSearcher(scope, wql))
+            using (var results = searcher.Get())
+            {
+                foreach (ManagementBaseObject item in results)
+                    using (item) return Copy(item);
+            }
+            return null;
         }
 
         public static string GetString(IDictionary<string, object> row, string property)

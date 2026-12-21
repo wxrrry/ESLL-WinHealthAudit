@@ -12,7 +12,7 @@ namespace WinHealthAudit.Installer
 {
     internal static class Program
     {
-        internal const string AppVersion = "2.2.1";
+        internal const string AppVersion = "3.0.0";
 
         [STAThread]
         private static int Main(string[] args)
@@ -88,49 +88,6 @@ namespace WinHealthAudit.Installer
             return null;
         }
 
-        private static void StopRunningInstances()
-        {
-            try
-            {
-                foreach (var name in new[] { "WinHealthAudit", "WinHealthAudit.Core" })
-                {
-                    foreach (var p in Process.GetProcessesByName(name))
-                    {
-                        try
-                        {
-                            if (!p.HasExited)
-                            {
-                                p.CloseMainWindow();
-                                if (!p.WaitForExit(1200))
-                                    p.Kill();
-                                p.WaitForExit(1500);
-                            }
-                        }
-                        catch { }
-                        finally { p.Dispose(); }
-                    }
-                }
-            }
-            catch { }
-
-            // Also stop background app.ps1 server if still holding files
-            try
-            {
-                var psi = new ProcessStartInfo
-                {
-                    FileName = "powershell.exe",
-                    Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"Get-CimInstance Win32_Process -Filter \\\"Name='powershell.exe'\\\" | Where-Object { $_.CommandLine -like '*WinHealthAudit*app.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                };
-                using (var proc = Process.Start(psi))
-                {
-                    if (proc != null) proc.WaitForExit(3000);
-                }
-            }
-            catch { }
-        }
-
         internal static string EnsureProjectFolder(string chosenPath)
         {
             if (string.IsNullOrWhiteSpace(chosenPath)) return chosenPath;
@@ -146,23 +103,8 @@ namespace WinHealthAudit.Installer
         internal static void InstallFiles(string targetDir, bool desktopShortcut, bool startMenuShortcut, Action<int, string> onProgress)
         {
             var isUpdate = File.Exists(Path.Combine(targetDir, "WinHealthAudit.exe"));
-            if (isUpdate)
-            {
-                if (onProgress != null) onProgress(10, "Closing running WinHealthAudit instances...");
-                StopRunningInstances();
-            }
-
             if (onProgress != null) onProgress(20, "Preparing directory (preserving settings & history)...");
             Directory.CreateDirectory(targetDir);
-
-            // Clear cached gui.zip so the updated executable always extracts fresh GUI assets
-            try
-            {
-                var appRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinHealthAudit");
-                var cachedZip = Path.Combine(appRoot, "gui.zip");
-                if (File.Exists(cachedZip)) File.Delete(cachedZip);
-            }
-            catch { }
 
             if (onProgress != null) onProgress(45, isUpdate ? "Updating WinHealthAudit.exe..." : "Extracting WinHealthAudit.exe...");
             ExtractResourceWithRetry("WinHealthAudit.exe", Path.Combine(targetDir, "WinHealthAudit.exe"));

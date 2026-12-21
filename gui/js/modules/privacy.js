@@ -6,7 +6,7 @@
       <div class="mod-head">
         <div>
           <div class="mod-title">${t('Privacy & Security', 'Приватность и безопасность')}</div>
-          <div class="mod-sub">${t('Protection audit, open ports, app permissions, tracking toggles & persistence', 'Аудит защиты, открытые порты, права приложений, телеметрия и автозапуск')}</div>
+          <div class="mod-sub">${t('Security status, ports, permissions and tracking settings', 'Состояние защиты, порты, разрешения и настройки телеметрии')}</div>
         </div>
       </div>
 
@@ -48,7 +48,7 @@
         body.innerHTML = `<div class="esll-card"><h4>${t('Windows Tracking & Telemetry', 'Отслеживание и телеметрия Windows')}</h4>` +
           (res.items || []).map(it => `
             <label class="check">
-              <input type="checkbox" data-trk="${esc(it.id)}" ${it.protected ? 'checked' : ''}>
+              <input type="checkbox" disabled data-trk="${esc(it.id)}" ${it.protected ? 'checked' : ''}>
               <span><b>${esc(it.name)}</b><span class="hintline">${esc(it.desc)}</span></span>
             </label>`).join('') + `</div>`;
         body.querySelectorAll('[data-trk]').forEach(c => {

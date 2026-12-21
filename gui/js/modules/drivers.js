@@ -6,7 +6,7 @@
       <div class="mod-head">
         <div>
           <div class="mod-title">${t('Drivers & Devices', 'Драйверы и устройства')}</div>
-          <div class="mod-sub">${t('Signed driver inventory, Windows Update driver scan, problem devices & backups', 'Инвентаризация драйверов, поиск обновлений Windows Update, проблемные устройства и бэкапы')}</div>
+          <div class="mod-sub">${t('Signed drivers, problem devices and existing backups', 'Подписанные драйверы, проблемные устройства и резервные копии')}</div>
         </div>
         <div class="mod-actions">
           <button class="pill small" id="drv-rp">${t('Create Restore Point', 'Точка восстановления')}</button>

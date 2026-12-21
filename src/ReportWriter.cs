@@ -27,7 +27,12 @@ namespace WinHealthAudit
                 context.StartedAt);
 
             var path = Path.Combine(context.Options.OutputDirectory, fileName);
-            File.WriteAllText(path, BuildMarkdown(results, context), new UTF8Encoding(true));
+            var markdown = BuildMarkdown(results, context);
+            if (File.Exists(path))
+                path = Path.ChangeExtension(path, Guid.NewGuid().ToString("N") + ".md");
+            using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(true)))
+                writer.Write(markdown);
             return path;
         }
 
@@ -94,6 +99,7 @@ namespace WinHealthAudit
             foreach (var result in results)
             {
                 builder.AppendLine("### " + result.Name);
+                builder.AppendLine("Duration: " + result.ElapsedMs + " ms" + (result.Aborted ? " **ABORTED**" : ""));
                 builder.AppendLine();
 
                 if (result.Detail.Length > 0)

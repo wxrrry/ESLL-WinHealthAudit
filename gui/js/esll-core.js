@@ -4,9 +4,8 @@ window.WHA = (function () {
   const apiCache = {};
   const inFlight = {};
   let activeUserRequests = 0;
-  let preloadStarted = false;
   let currentMod = 'audit';
-  let activeJobTimer = null;
+  let jobGeneration = 0;
 
   const CACHE_TTL = {
     'system:overview': 300000,
@@ -53,6 +52,7 @@ window.WHA = (function () {
     if (!box) {
       box = document.createElement('div');
       box.id = 'wha-toast';
+      box.setAttribute('role', 'status');
       box.className = 'wha-toast';
       document.body.appendChild(box);
     }
@@ -145,47 +145,8 @@ window.WHA = (function () {
     return p;
   }
 
-  async function preloadAll() {
-    if (preloadStarted) return;
-    preloadStarted = true;
-    const queue = [
-      ['drivers', 'list'],
-      ['programs', 'installed'],
-      ['storage', 'drives'],
-      ['optimizer', 'clean_scan'],
-      ['privacy', 'overview'],
-      ['automation', 'tasks_list'],
-      ['automation', 'backups_list'],
-      ['benchmark', 'history'],
-      ['system', 'processes', { sort: 'cpu' }],
-      ['drivers', 'problems'],
-      ['drivers', 'backups'],
-      ['optimizer', 'startup_list'],
-      ['optimizer', 'perf_read'],
-      ['optimizer', 'debloat_list'],
-      ['privacy', 'tracking_list'],
-      ['programs', 'quarantine_list'],
-      ['programs', 'hangar_catalog'],
-      ['optimizer', 'services_list'],
-      ['privacy', 'ports'],
-      ['privacy', 'permissions'],
-      ['privacy', 'persistence']
-    ];
-
-    for (let i = 0; i < queue.length; i++) {
-      while (activeUserRequests > 0) {
-        await new Promise(function (r) { setTimeout(r, 120); });
-      }
-      const item = queue[i];
-      try {
-        await api(item[0], item[1], item[2] || {}, { bg: true });
-      } catch (e) { }
-      await new Promise(function (r) { setTimeout(r, 25); });
-    }
-  }
-
   async function runJob(mod, action, args, logEl, onDone) {
-    if (activeJobTimer) { clearInterval(activeJobTimer); activeJobTimer = null; }
+    const generation = ++jobGeneration;
     if (logEl) {
       logEl.classList.remove('hidden');
       logEl.textContent = t('Starting job...', 'Запуск задачи...');
@@ -203,7 +164,8 @@ window.WHA = (function () {
     }
 
     const jid = start.id;
-    activeJobTimer = setInterval(async function () {
+    while (generation === jobGeneration) {
+      await new Promise(resolve => setTimeout(resolve, 650));
       try {
         const st = await fetch('/api/job/status?id=' + encodeURIComponent(jid)).then(function (r) { return r.json(); });
         if (logEl && st.logs && st.logs.length) {
@@ -211,16 +173,16 @@ window.WHA = (function () {
           logEl.scrollTop = logEl.scrollHeight;
         }
         if (st.done) {
-          clearInterval(activeJobTimer);
-          activeJobTimer = null;
-          if (onDone) onDone(st.result || { ok: !st.error, error: st.error });
+          if (generation !== jobGeneration) return;
+          if (onDone) onDone(st.result || { ok: false, error: st.error });
+          return;
         }
       } catch (e) {
-        clearInterval(activeJobTimer);
-        activeJobTimer = null;
+        if (generation !== jobGeneration) return;
         if (onDone) onDone({ ok: false, error: String(e) });
+        return;
       }
-    }, 650);
+    }
   }
 
   function registerModule(id, modObj) {
@@ -232,6 +194,8 @@ window.WHA = (function () {
       try { modules[currentMod].leave(); } catch (e) { }
     }
     currentMod = id;
+    if (id === 'programs' && opts && !['rem','quar'].includes(opts.tab)) opts = {};
+    if (id === 'drivers' && opts && opts.tab === 'wu') opts = {};
     document.querySelectorAll('.mod-btn').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-mod') === id);
     });
@@ -253,7 +217,11 @@ window.WHA = (function () {
     if (modView) {
       modView.classList.toggle('hidden', isAudit);
       if (!isAudit && modules[id] && modules[id].render) {
-        modules[id].render(modView, opts || {});
+        const panel = document.createElement('div');
+        modView.replaceChildren(panel);
+        Promise.resolve(modules[id].render(panel, opts || {})).catch(err => {
+          panel.textContent = t('Unable to load: ', 'Ошибка загрузки: ') + err.message;
+        });
       }
     }
   }
@@ -261,7 +229,7 @@ window.WHA = (function () {
   function refreshActiveModule() {
     if (currentMod !== 'audit' && modules[currentMod] && modules[currentMod].render) {
       const modView = document.getElementById('mod-view');
-      if (modView) modules[currentMod].render(modView);
+      if (modView) switchModule(currentMod);
     }
   }
 
@@ -271,7 +239,6 @@ window.WHA = (function () {
     fmtBytes: fmtBytes,
     api: api,
     invalidate: invalidateModuleCache,
-    preloadAll: preloadAll,
     runJob: runJob,
     cache: cache,
     toast: toast,

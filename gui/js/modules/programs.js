@@ -6,14 +6,14 @@
       <div class="mod-head">
         <div>
           <div class="mod-title">${t('Programs Hub', 'Программы и пакеты')}</div>
-          <div class="mod-sub">${t('Uninstaller with leftover quarantine, winget updater & App Hangar catalog', 'Деинсталлятор с карантином остатков, обновления winget и каталог App Hangar')}</div>
+          <div class="mod-sub">${t('Installed software and quarantine inventory', 'Установленные программы и содержимое карантина')}</div>
         </div>
       </div>
 
       <div id="prg-log" class="job-log hidden"></div>
 
       <div class="subtabs">
-        <button class="subtab active" data-ptab="rem">${t('Remover', 'Удаление')}</button>
+        <button class="subtab active" data-ptab="rem">${t('Installed', 'Установлено')}</button>
         <button class="subtab" data-ptab="quar">${t('Quarantine', 'Карантин')}</button>
         <button class="subtab" data-ptab="upd">${t('Updater', 'Обновления')}</button>
         <button class="subtab" data-ptab="hangar">${t('App Hangar', 'Каталог приложений')}</button>
@@ -62,9 +62,7 @@
           body.querySelector('#prg-cnt').textContent = fl.length;
           body.querySelector('#prg-rows').innerHTML = fl.slice(0, 200).map((p, idx) => {
             const letter = esc((p.name || '?').trim().charAt(0).toUpperCase());
-            const imgTag = p.icon
-              ? `<img src="/api/app-icon?p=${encodeURIComponent(p.icon)}" alt="" onload="this.style.opacity=1" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .15s;background:#0a0a0a;border-radius:5px">`
-              : '';
+            const imgTag = '';
             const iconHtml = `<span style="position:relative;display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;border:1px solid var(--hair);border-radius:5px;font-size:10px;margin-right:10px;color:var(--dim);vertical-align:middle;flex-shrink:0;overflow:hidden">${letter}${imgTag}</span>`;
             return `
             <tr data-pidx="${idx}" style="cursor:pointer">
@@ -117,9 +115,7 @@
           modal.id = 'prg-detail-modal';
           modal.className = 'wha-modal-back';
           const letter = esc((p.name || '?').trim().charAt(0).toUpperCase());
-          const imgTag = p.icon
-            ? `<img src="/api/app-icon?p=${encodeURIComponent(p.icon)}" alt="" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0a0a0a;border-radius:10px">`
-            : '';
+          const imgTag = '';
           modal.innerHTML = `
             <div class="wha-modal">
               <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">

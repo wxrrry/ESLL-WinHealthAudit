@@ -50,18 +50,15 @@
       <div class="mod-head">
         <div>
           <div class="mod-title">${t('Benchmark Testing', 'Тестирование производительности')}</div>
-          <div class="mod-sub">${t('CPU, GPU WebGL shader, memory bandwidth & disk read/write benchmarks', 'Тест процессора, GPU WebGL, пропускной способности памяти и скорости диска')}</div>
-        </div>
-        <div class="mod-actions">
-          <button class="pill solid" id="bnc-all">${t('Run Full Suite', 'Запустить все тесты')}</button>
+          <div class="mod-sub">${t('CPU estimate, WebGL rendering and memory bandwidth', 'Оценка CPU, рендеринг WebGL и пропускная способность памяти')}</div>
         </div>
       </div>
 
-      <div class="grid-4" style="margin-bottom:16px">
+      <div class="grid-4" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
         <div class="esll-card">
           <h4>CPU</h4>
           <div class="esll-big" id="bnc-cpu-v">—</div>
-          <div class="esll-meta" id="bnc-cpu-d">${t('Single & multi-core score', 'Однопоточный и многопоточный тест')}</div>
+          <div class="esll-meta" id="bnc-cpu-d">${t('Estimated multi-core score', 'Оценка многоядерного результата')}</div>
           <div style="margin-top:10px"><button class="pill small" id="bnc-cpu">${t('Test CPU', 'Тест CPU')}</button></div>
         </div>
         <div class="esll-card">
@@ -77,12 +74,6 @@
           <div class="esll-meta" id="bnc-mem-d">${t('Copy bandwidth (MB/s)', 'Пропускная способность (МБ/с)')}</div>
           <div style="margin-top:10px"><button class="pill small" id="bnc-mem">${t('Test RAM', 'Тест ОЗУ')}</button></div>
         </div>
-        <div class="esll-card">
-          <h4>${t('Disk', 'Диск')}</h4>
-          <div class="esll-big" id="bnc-dsk-v">—</div>
-          <div class="esll-meta" id="bnc-dsk-d">${t('128 MB seq read/write', 'Последовательное чтение/запись 128 МБ')}</div>
-          <div style="margin-top:10px"><button class="pill small" id="bnc-dsk">${t('Test Disk C:', 'Тест C:')}</button></div>
-        </div>
       </div>
 
       <div class="esll-card">
@@ -97,7 +88,7 @@
       const h = await api('benchmark', 'history');
       const items = h.items || [];
       root.querySelector('#bnc-hist').innerHTML = items.length ? `<table class="esll-table"><thead><tr><th>${t('Date', 'Дата')}</th><th>CPU</th><th>GPU</th><th>RAM</th><th>Disk</th><th>${t('Overall', 'Итог')}</th></tr></thead><tbody>${
-        items.map(r => `<tr><td class="mono">${esc(r.at)}</td><td class="mono">${r.cpu}</td><td class="mono">${r.gpu}</td><td class="mono">${r.memory}</td><td class="mono">${r.disk}</td><td><b>${r.overall}</b></td></tr>`).join('')
+        items.map(r => `<tr><td class="mono">${esc(r.at)}</td><td class="mono">${esc(r.cpu)}</td><td class="mono">${esc(r.gpu)}</td><td class="mono">${esc(r.memory)}</td><td class="mono">${esc(r.disk)}</td><td><b>${esc(r.overall)}</b></td></tr>`).join('')
       }</tbody></table>` : `<div class="esll-meta">${t('No saved benchmark runs yet.', 'Сохранённых результатов пока нет.')}</div>`;
     }
 
@@ -107,12 +98,16 @@
       if (r.ok) {
         scores.cpu = r.multiScore;
         root.querySelector('#bnc-cpu-v').textContent = r.multiScore;
-        root.querySelector('#bnc-cpu-d').textContent = `1T: ${r.singleScore} · ${r.threads}T · ${r.elapsedMs} ms`;
+        root.querySelector('#bnc-cpu-d').textContent = `${t("Estimate", "Расчёт")} · 1T: ${r.singleScore} · ${r.threads}T · ${r.elapsedMs} ms`;
       }
     }
     async function testGpu() {
       root.querySelector('#bnc-gpu-v').textContent = '...';
       const r = await runGpuBench(root.querySelector('#bnc-canvas'));
+      if (!r.ok) {
+        root.querySelector('#bnc-gpu-v').textContent = t('Unavailable', 'Недоступно');
+        return;
+      }
       scores.gpu = r.score;
       root.querySelector('#bnc-gpu-v').textContent = r.score;
       root.querySelector('#bnc-gpu-d').textContent = `${r.fps} FPS`;
@@ -126,30 +121,9 @@
         root.querySelector('#bnc-mem-d').textContent = `${r.bandwidthMBs} MB/s`;
       }
     }
-    async function testDisk() {
-      root.querySelector('#bnc-dsk-v').textContent = '...';
-      const r = await api('benchmark', 'disk', { drive: 'C:' });
-      if (r.ok) {
-        scores.disk = r.score;
-        root.querySelector('#bnc-dsk-v').textContent = r.score;
-        root.querySelector('#bnc-dsk-d').textContent = `R: ${r.readMBs} MB/s · W: ${r.writeMBs} MB/s`;
-      }
-    }
-
     root.querySelector('#bnc-cpu').onclick = testCpu;
     root.querySelector('#bnc-gpu').onclick = testGpu;
     root.querySelector('#bnc-mem').onclick = testMem;
-    root.querySelector('#bnc-dsk').onclick = testDisk;
-    root.querySelector('#bnc-all').onclick = async () => {
-      await testCpu();
-      await testGpu();
-      await testMem();
-      await testDisk();
-      const overall = Math.round((scores.cpu + scores.gpu + scores.memory + scores.disk) / 4);
-      await api('benchmark', 'save', { ...scores, overall });
-      loadHistory();
-    };
-
     loadHistory();
   }
 

@@ -21,7 +21,7 @@ for %%f in ("%ROOT%src\*.cs") do set "SOURCES=!SOURCES! "%%f""
 for /r "%ROOT%src\Checks" %%f in (*.cs) do set "SOURCES=!SOURCES! "%%f""
 for /r "%ROOT%src\Helpers" %%f in (*.cs) do set "SOURCES=!SOURCES! "%%f""
 
-echo [1/2] WinHealthAudit.Core.exe (engine)...
+echo [1/4] WinHealthAudit.Core.exe (engine)...
 "%CSC%" /nologo /target:exe /platform:anycpu /optimize+ /warn:4 ^
     /main:WinHealthAudit.Program ^
     /out:"%ROOT%bin\WinHealthAudit.Core.exe" ^
@@ -40,7 +40,7 @@ if errorlevel 1 (
 )
 
 rem --- package gui bundle ---------------------------------------------------
-echo [2/3] Packaging gui bundle...
+echo [2/4] Packaging gui bundle...
 if exist "%ROOT%bin\gui.zip" del /f /q "%ROOT%bin\gui.zip"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('%ROOT%gui', '%ROOT%bin\gui.zip')"
 if errorlevel 1 (
@@ -101,6 +101,8 @@ if errorlevel 1 (
 )
 
 :done
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%tests\package.ps1"
+if errorlevel 1 exit /b 1
 echo.
 echo Built: bin\
 dir /b "%ROOT%bin\*.exe"

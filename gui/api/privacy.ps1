@@ -1,10 +1,9 @@
-function Invoke-privacyAction([string]$action, $argsObj) {
+﻿function Invoke-privacyAction([string]$action, $argsObj) {
     switch ($action) {
         'overview' { return Get-PrivacyOverview }
         'ports' { return Get-OpenPorts }
         'permissions' { return Get-CapabilityPermissions }
         'tracking_list' { return Get-TrackingToggles }
-        'tracking_set' { return Set-TrackingToggle ([string]$argsObj.id) ([bool]$argsObj.protected) }
         'persistence' { return Get-PersistenceAudit }
         default { return [pscustomobject]@{ ok = $false; error = "Unknown action: $action" } }
     }
@@ -115,23 +114,6 @@ function Get-TrackingToggles {
         $items += [pscustomobject]@{ id = $d.id; name = $d.name; desc = $d.desc; protected = $prot }
     }
     return [pscustomobject]@{ ok = $true; items = $items }
-}
-
-function Set-TrackingToggle([string]$id, [bool]$protected) {
-    $map = @{
-        ad_id       = @{ reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'; prop='Enabled'; prot=0; open=1 }
-        tailored    = @{ reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy'; prop='TailoredExperiencesWithDiagnosticDataEnabled'; prot=0; open=1 }
-        app_launch  = @{ reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'; prop='Start_TrackProgs'; prot=0; open=1 }
-        typing_info = @{ reg='HKCU:\Software\Microsoft\InputPersonalization'; prop='RestrictImplicitTextCollection'; prot=1; open=0 }
-        feedback    = @{ reg='HKCU:\Software\Microsoft\Siuf\Rules'; prop='NumberOfSIUFInPeriod'; prot=0; open=1 }
-        activity    = @{ reg='HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; prop='PublishUserActivities'; prot=0; open=1 }
-    }
-    if (-not $map.ContainsKey($id)) { return [pscustomobject]@{ ok = $false; error = 'Unknown toggle' } }
-    $t = $map[$id]
-    if (-not (Test-Path $t.reg)) { New-Item -Path $t.reg -Force | Out-Null }
-    $val = if ($protected) { $t.prot } else { $t.open }
-    Set-ItemProperty -Path $t.reg -Name $t.prop -Value $val -Type DWord -ErrorAction Stop
-    return [pscustomobject]@{ ok = $true; protected = $protected }
 }
 
 function Get-PersistenceAudit {

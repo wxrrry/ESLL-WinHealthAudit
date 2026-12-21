@@ -1,10 +1,8 @@
-function Invoke-benchmarkAction([string]$action, $argsObj) {
+﻿function Invoke-benchmarkAction([string]$action, $argsObj) {
     switch ($action) {
         'cpu' { return Run-CpuBenchmark }
         'memory' { return Run-MemoryBenchmark }
-        'disk' { return Run-DiskBenchmark ([string]$argsObj.drive) }
         'history' { return Get-BenchmarkHistory }
-        'save' { return Save-BenchmarkRun $argsObj }
         default { return [pscustomobject]@{ ok = $false; error = "Unknown action: $action" } }
     }
 }
@@ -58,49 +56,6 @@ function Run-MemoryBenchmark {
     }
 }
 
-function Run-DiskBenchmark([string]$drive) {
-    if (-not $drive) { $drive = 'C:' }
-    $dir = Join-Path ($drive.TrimEnd('\') + '\') 'WinHealthAudit_Bench_Tmp'
-    $file = Join-Path $dir 'bench.bin'
-    $sizeMB = 128
-    $chunk = New-Object byte[] (4 * 1024 * 1024)
-    (New-Object Random).NextBytes($chunk)
-
-    try {
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
-        $swW = [System.Diagnostics.Stopwatch]::StartNew()
-        $fs = [System.IO.File]::Open($file, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
-        for ($i = 0; $i -lt ($sizeMB / 4); $i++) {
-            $fs.Write($chunk, 0, $chunk.Length)
-        }
-        $fs.Flush($true)
-        $fs.Close()
-        $swW.Stop()
-
-        $swR = [System.Diagnostics.Stopwatch]::StartNew()
-        $fs2 = [System.IO.File]::OpenRead($file)
-        $buf = New-Object byte[] (4 * 1024 * 1024)
-        while ($fs2.Read($buf, 0, $buf.Length) -gt 0) { }
-        $fs2.Close()
-        $swR.Stop()
-
-        $writeMBs = [math]::Round($sizeMB / [math]::Max(0.001, $swW.Elapsed.TotalSeconds), 1)
-        $readMBs  = [math]::Round($sizeMB / [math]::Max(0.001, $swR.Elapsed.TotalSeconds), 1)
-        $score = [math]::Round(($writeMBs + $readMBs) * 1.5)
-        return [pscustomobject]@{
-            ok = $true
-            drive = $drive
-            writeMBs = $writeMBs
-            readMBs = $readMBs
-            score = $score
-        }
-    } finally {
-        if (Test-Path -LiteralPath $dir) {
-            Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-
 function Get-BenchmarkHistory {
     $file = Join-Path $script:WhaSettingsDir 'benchmarks.json'
     if (-not (Test-Path -LiteralPath $file)) { return [pscustomobject]@{ ok = $true; items = @() } }
@@ -110,24 +65,4 @@ function Get-BenchmarkHistory {
     } catch {
         return [pscustomobject]@{ ok = $true; items = @() }
     }
-}
-
-function Save-BenchmarkRun($argsObj) {
-    $file = Join-Path $script:WhaSettingsDir 'benchmarks.json'
-    $list = @()
-    if (Test-Path -LiteralPath $file) {
-        try { $list = @(Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { }
-    }
-    $entry = [pscustomobject]@{
-        at = (Get-Date).ToString('yyyy-MM-dd HH:mm')
-        cpu = $argsObj.cpu
-        memory = $argsObj.memory
-        disk = $argsObj.disk
-        gpu = $argsObj.gpu
-        overall = $argsObj.overall
-    }
-    $list = @($entry) + $list | Select-Object -First 30
-    New-Item -ItemType Directory -Path $script:WhaSettingsDir -Force | Out-Null
-    $list | ConvertTo-Json -Depth 5 | Set-Content $file -Encoding UTF8
-    return [pscustomobject]@{ ok = $true; items = $list }
 }

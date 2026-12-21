@@ -1,17 +1,8 @@
-function Invoke-storageAction([string]$action, $argsObj) {
+﻿function Invoke-storageAction([string]$action, $argsObj) {
     switch ($action) {
         'drives' { return Get-StorageDrives }
         'scan' { return Scan-StoragePath ([string]$argsObj.path) }
         'duplicates' { return Find-Duplicates ([string]$argsObj.path) }
-        'recycle' { return Send-ToRecycleBin ([string]$argsObj.path) }
-        'reveal' {
-            $p = [string]$argsObj.path
-            if ($p -and (Test-Path -LiteralPath $p)) {
-                Start-Process 'explorer.exe' -ArgumentList ('/select,"' + $p + '"')
-                return [pscustomobject]@{ ok = $true }
-            }
-            return [pscustomobject]@{ ok = $false; error = 'Path not found' }
-        }
         default { return [pscustomobject]@{ ok = $false; error = "Unknown action: $action" } }
     }
 }
@@ -178,17 +169,4 @@ function Find-Duplicates([string]$targetPath) {
         if ($dups.Count -ge 100) { break }
     }
     return [pscustomobject]@{ ok = $true; groups = @($dups | Sort-Object bytes -Descending) }
-}
-
-function Send-ToRecycleBin([string]$p) {
-    if (-not $p -or -not (Test-Path -LiteralPath $p)) {
-        return [pscustomobject]@{ ok = $false; error = 'Path not found' }
-    }
-    Add-Type -AssemblyName Microsoft.VisualBasic
-    if (Test-Path -LiteralPath $p -PathType Container) {
-        [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($p, 'OnlyErrorDialogs', 'SendToRecycleBin')
-    } else {
-        [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($p, 'OnlyErrorDialogs', 'SendToRecycleBin')
-    }
-    return [pscustomobject]@{ ok = $true }
 }

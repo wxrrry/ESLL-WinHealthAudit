@@ -15,6 +15,7 @@
         api('system', 'telemetry'),
         api('privacy', 'overview')
       ]);
+      if (!root.isConnected) return;
       ov = cache.ov = rOv;
       tel = cache.tel = rTel;
       sec = cache.sec = rSec;
@@ -186,7 +187,7 @@
             <h4>${t('Attention', 'Требует внимания')}</h4>
             <div class="bento-act" onclick="WHA.switchModule('audit')"><span>${t('Health Audit', 'Аудит здоровья')}</span><span>›</span></div>
             <div class="bento-act" onclick="WHA.switchModule('drivers')"><span>${t('Drivers', 'Драйверы')} (${drv.count || 0})</span><span>›</span></div>
-            <div class="bento-act" onclick="WHA.switchModule('programs')"><span>${t('Program updates', 'Обновления программ')}</span><span>›</span></div>
+            <div class="bento-act" onclick="WHA.switchModule('programs')"><span>${t('Installed software', 'Установленные программы')}</span><span>›</span></div>
             <div class="bento-act" onclick="WHA.switchModule('optimizer')"><span>${t('Scan what can be cleaned', 'Сканировать очистку')}</span><span>›</span></div>
           </div>
 

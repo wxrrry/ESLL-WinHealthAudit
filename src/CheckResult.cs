@@ -13,6 +13,8 @@ namespace WinHealthAudit
             Signals = new Dictionary<string, double>();
         }
 
+        public long ElapsedMs { get; internal set; }
+        public bool Aborted { get; internal set; }
         public string Name { get; private set; }
 
         public string Detail { get; private set; }

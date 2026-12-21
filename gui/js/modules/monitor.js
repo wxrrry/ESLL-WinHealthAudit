@@ -212,10 +212,7 @@
     });
 
     await refresh(root);
-    if (currentFocus === 'network') {
-      const dnsBtn = root.querySelector('#mon-dns-test');
-      if (dnsBtn) dnsBtn.click();
-    }
+    if (!root.isConnected) return;
     if (timer) clearInterval(timer);
     timer = setInterval(() => refresh(root), 2500);
   }

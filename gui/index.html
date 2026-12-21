@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -9,8 +9,8 @@
   :root {
     --bg: #000;
     --fg: #fff;
-    --dim: rgba(255, 255, 255, .52);
-    --faint: rgba(255, 255, 255, .34);
+    --dim: rgba(255, 255, 255, .76);
+    --faint: rgba(255, 255, 255, .65);
     --hair: rgba(255, 255, 255, .14);
     --chip: rgba(255, 255, 255, .07);
     --pad: 44px;
@@ -428,7 +428,17 @@
   .intro-card p b { color: var(--fg); font-weight: 400; }
   .intro-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 30px; }
 </style>
-</head>
+<style>
+/* Mirror server capabilities while retaining legacy DOM hooks. */
+.elev-wrap,label:has(#set-startwin),#rhm-check,#drv-rp,#drv-export,#drv-wuscan,[data-dtab=wu],#drv-body [data-en],
+#mon-dns-test,#mon-dns-box,[data-open],[data-kill],[data-ptab=upd],[data-ptab=hangar],
+[data-left],[data-uninst],#pm-open,#pm-left,#pm-uninst,#pm-quiet,[data-qres],[data-qdel],
+[data-rev],[data-del],#opt-clean-go,.opt-chk,[data-st],[data-sop],[data-pp],[data-otab=rep],
+#aut-rp-now,.esll-card:has(#aut-add),[data-trun],[data-tdel],.esll-card:has(#bnc-dsk),#bnc-all {display:none!important}
+#audit-mode {color:#b6f6dd;border:1px solid #406455;padding:4px 10px;border-radius:20px;margin:0}
+:focus-visible {outline:2px solid #83e7cf!important;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}
+</style></head>
 <body>
   <div class="backdrop"></div>
   <div class="scrim"></div>
@@ -457,7 +467,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:14px">
               <div style="display:flex;align-items:center;gap:8px">
                 <h3 data-i18n="set.title" style="border:0;margin:0;padding:0">Settings</h3>
-                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v2.2.1 · ESLL</button>
+                <button class="badge" id="btn-check-upd" style="cursor:pointer;background:transparent" title="Release history">v3.0.0 · ESLL</button>
               </div>
               <button class="pill small" id="set-close-x" style="padding:0 8px;height:24px;line-height:22px">✕</button>
             </div>
@@ -539,8 +549,9 @@
           </div>
         </div>
 
+        <span class="esll-meta" id="audit-mode">Read-only</span>
         <button class="pill small" id="hdr-cmdk-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.72);font-size:11.5px;padding:0 10px;height:32px;line-height:30px;letter-spacing:.3px" title="Quick Search (Ctrl+K)">⌘K / Ctrl+K</button>
-        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v2.2.1 (History & updates)">v2.2.1</button>
+        <button class="pill small" id="hdr-ver-pill" style="cursor:pointer;border-color:var(--hair);background:rgba(255,255,255,.03);color:rgba(255,255,255,.82);font-size:11.5px;padding:0 12px;height:32px;line-height:30px;letter-spacing:.4px" title="WinHealthAudit v3.0.0 (Release history)">v3.0.0</button>
       </div>
     </header>
 
@@ -982,6 +993,8 @@
   }
 
   function applyLang() {
+    document.documentElement.lang = lang;
+    document.getElementById('audit-mode').textContent = lang === 'ru' ? 'Только чтение' : 'Read-only';
     window.WHA_LANG = lang;
     document.documentElement.lang = lang;
     document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
@@ -1853,7 +1866,12 @@
   if (localStorage.getItem("wha_intro") === "v1") introDone = true;
   applyLang();
   refresh();
-  setInterval(refresh, 700);
+  // Back pressure for the single-threaded local API.
+  async function pollState() {
+    try { await refresh(); }
+    finally { setTimeout(pollState, view.phase === 'running' ? 700 : 3000); }
+  }
+  setTimeout(pollState, 3000);
 </script>
 <script src="/js/sounds.js"></script>
 <script src="/js/hw-icons.js"></script>
@@ -1965,11 +1983,6 @@
     sndChk.onchange = () => window.WHASounds.setEnabled(sndChk.checked);
   }
   applyLang();
-
-  // Preload all modules silently after Overview renders so tab switching is instant
-  setTimeout(() => {
-    if (window.WHA && window.WHA.preloadAll) window.WHA.preloadAll();
-  }, 650);
 
   // Clean Markdown Renderer for Release Notes & Update Modals
   function renderMarkdown(md) {
@@ -2149,6 +2162,7 @@
 
   function getBuiltinReleaseNotes() {
     return [
+      { tag: "v3.0.0", version: "3.0.0", notes: "# WinHealthAudit 3.0.0 · Read-only diagnostics\n\n## Что изменилось\n\n- **Только диагностика.** Все 11 разделов сохранены. Удалены команды изменения Windows, удаления программ и файлов, управления драйверами и задачами. Отключены дисковый тест с записью и онлайн-обновления.\n- **Отчёты.** Для каждой из 11 проверок JSON и Markdown показывают длительность и аварийное прерывание. В JSON добавлены `elapsedMs` и `aborted`. Формула Health Score сохранена.\n- **Стабильность.** Исправлены обработка кириллицы, зависание журнала сканирования, конфликты имён отчётов и запоздалые ответы при переключении вкладок. Убрана очередь из 21 запроса предварительной загрузки.\n- **Локальный API.** Добавлены проверки Host и Origin, ограничения HTTP-методов и списки разрешённых действий. Старые клиенты, вызывающие команды изменения системы, несовместимы с 3.0.\n- **Интерфейс.** Повышен контраст, улучшена навигация с клавиатуры. Многоядерный показатель CPU помечен как расчётный.\n\n## Установка\n\nЗакройте предыдущую версию и запустите **WinHealthAudit-Setup.exe**. Для запуска без установки скачайте **WinHealthAudit.exe**. Для командной строки выберите **WinHealthAudit.Core.exe**. Все три файла перечислены в **SHA256SUMS.txt**.\n\nНастройки и история сохраняют прежний формат. Для отчётов GUI выберите локальную папку. Уже созданные задания Windows и записи автозагрузки не удаляются. Новые версии скачиваются вручную из GitHub Releases.\n\nПроверено на Windows 11 Pro. Отдельная проверка Windows 10 и обновления поверх установленной версии пока не проводилась. Файлы без цифровой подписи.\n\n---\n\n## English\n\n**Breaking change.** All 11 modules remain available for diagnostics. System modification, uninstall, deletion, device control, scheduled task management, disk write benchmarks and online updates have been removed or disabled. Clients using these API operations need to migrate. Existing Windows tasks and startup entries are left untouched.\n\n- JSON and Markdown include per-check timing and abort status. The Health Score formula is unchanged.\n- Fixed Unicode handling, stalled scan logs, report filename collisions and stale tab responses. Removed 21 eager preload requests.\n- Added local API request validation, improved contrast and keyboard focus, and labelled the multi-core CPU estimate.\n\nClose the previous version before upgrading. Choose **WinHealthAudit-Setup.exe** for installation, **WinHealthAudit.exe** for portable use or **WinHealthAudit.Core.exe** for the CLI. Use **SHA256SUMS.txt** to verify the unsigned downloads. Existing settings and history formats are retained. Select a local GUI report folder and download future updates from GitHub Releases.\n\nTested on Windows 11 Pro. Windows 10 and in-place installation still need separate validation.\n" },
       {
         tag: "v2.2.1",
         version: "2.2.1",
@@ -2407,7 +2421,7 @@ First public release: a read-only Windows health report in one executable — ni
     back.querySelector("#rhm-close").onclick = () => back.remove();
 
     let items = [];
-    let currentVer = "2.2.1";
+    let currentVer = "3.0.0";
     try {
       const data = await fetch("/api/release-history").then(r => r.json());
       if (data && data.items && data.items.length) {
@@ -2470,7 +2484,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   async function showWhatsNewModal(ver) {
     const isRu = (window.WHA_LANG === "ru");
-    const currentVer = ver || "2.2.1";
+    const currentVer = ver || "3.0.0";
     let notes = "";
 
     try {
@@ -2536,7 +2550,7 @@ First public release: a read-only Windows health report in one executable — ni
 
   // Automatic "What's New in this version" after install or update
   async function checkWhatsNewPrompt() {
-    const currentVer = "2.2.1";
+    const currentVer = "3.0.0";
     const seenVer = localStorage.getItem("wha_seen_version");
     if (seenVer !== currentVer) {
       localStorage.setItem("wha_seen_version", currentVer);
@@ -2583,10 +2597,9 @@ First public release: a read-only Windows health report in one executable — ni
       { title: isRu ? "Монитор ресурсов" : "Live Monitor", sub: isRu ? "Модуль" : "Module", kw: "monitor live cpu gpu ram network", run: () => WHA.switchModule("monitor") },
       { title: isRu ? "Монитор → Видеокарта (GPU)" : "Monitor → Graphics (GPU)", sub: isRu ? "Фокус" : "Focus", kw: "gpu vram temp nvidia amd", run: () => WHA.switchModule("monitor", { focus: "gpu" }) },
       { title: isRu ? "Монитор → Процессор (CPU)" : "Monitor → Processor (CPU)", sub: isRu ? "Фокус" : "Focus", kw: "cpu clock cores processes", run: () => WHA.switchModule("monitor", { focus: "cpu" }) },
-      { title: isRu ? "Монитор → Сеть и DNS" : "Monitor → Network & DNS", sub: isRu ? "Фокус" : "Focus", kw: "network wifi dns ping ip", run: () => WHA.switchModule("monitor", { focus: "network" }) },
+      { title: isRu ? "Монитор → Сеть" : "Monitor → Network", sub: isRu ? "Фокус" : "Focus", kw: "network wifi dns ping ip", run: () => WHA.switchModule("monitor", { focus: "network" }) },
       { title: isRu ? "Драйверы и устройства" : "Drivers & Devices", sub: isRu ? "Модуль" : "Module", kw: "drivers pnp backup", run: () => WHA.switchModule("drivers") },
       { title: isRu ? "Программы и пакеты" : "Programs Hub", sub: isRu ? "Модуль" : "Module", kw: "programs uninstall apps", run: () => WHA.switchModule("programs") },
-      { title: isRu ? "Обновления программ (winget)" : "Check Program Updates (winget)", sub: isRu ? "Программы" : "Programs", kw: "winget updates outdated upgrade", run: () => WHA.switchModule("programs", { tab: "upd" }) },
       { title: isRu ? "Накопители и диски" : "Storage & Disks", sub: isRu ? "Модуль" : "Module", kw: "storage disk ssd nvme smart", run: () => WHA.switchModule("storage") },
       { title: isRu ? "Оптимизация и очистка" : "Optimizer & Cleanup", sub: isRu ? "Модуль" : "Module", kw: "optimizer clean startup services", run: () => WHA.switchModule("optimizer") },
       { title: isRu ? "Приватность и порты" : "Privacy & Ports", sub: isRu ? "Модуль" : "Module", kw: "privacy telemetry ports security", run: () => WHA.switchModule("privacy") },
@@ -2598,7 +2611,7 @@ First public release: a read-only Windows health report in one executable — ni
       { title: isRu ? "Задачи и автоматизация" : "Automation & Tasks", sub: isRu ? "Модуль" : "Module", kw: "automation tasks schedule", run: () => WHA.switchModule("automation") },
       { title: isRu ? "Экспорт профиля ПК (Markdown)" : "Export PC Profile (Markdown)", sub: isRu ? "Действие" : "Action", kw: "export profile passport markdown", run: () => { if (window.WHA_EXPORT_PROFILE) window.WHA_EXPORT_PROFILE(); else WHA.switchModule("overview"); } },
       { title: isRu ? "История версий и изменений" : "Release History & Changelog", sub: isRu ? "Действие" : "Action", kw: "changelog history release version", run: () => showReleaseHistoryModal() },
-      { title: isRu ? "Проверить обновления на GitHub" : "Check for Updates on GitHub", sub: isRu ? "Действие" : "Action", kw: "update github sha256", run: () => checkAppUpdate(true) }
+
     ];
 
     if (WHA && WHA.cache && WHA.cache.programs && Array.isArray(WHA.cache.programs.items)) {
@@ -2691,9 +2704,6 @@ First public release: a read-only Windows health report in one executable — ni
 
   checkWhatsNewPrompt();
 
-  if (params.get("nointro") !== "1") {
-    setTimeout(() => checkAppUpdate(false), 2400);
-  }
 </script>
 </body>
 </html>

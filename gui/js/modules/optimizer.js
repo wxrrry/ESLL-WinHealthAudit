@@ -5,8 +5,8 @@
     root.innerHTML = `
       <div class="mod-head">
         <div>
-          <div class="mod-title">${t('Super Optimizer', 'Оптимизация системы')}</div>
-          <div class="mod-sub">${t('Cleanup, startup apps, services, performance, debloat tweaks & Windows repairs', 'Очистка, автозагрузка, службы, производительность, деблоат и восстановление Windows')}</div>
+          <div class="mod-title">${t('Optimization review', 'Оптимизация системы')}</div>
+          <div class="mod-sub">${t('Cache sizes, startup entries, services and performance settings', 'Размер кеша, автозагрузка, службы и параметры быстродействия')}</div>
         </div>
       </div>
 
@@ -42,7 +42,7 @@
           <div class="esll-card">
             ${items.map(x => `
               <label class="check">
-                <input type="checkbox" class="opt-chk" value="${esc(x.id)}" checked>
+                <input type="checkbox" disabled class="opt-chk" value="${esc(x.id)}" checked>
                 <span><b>${esc(x.name)}</b> (${x.mb} MB)<span class="hintline">${esc(x.desc)} · ${esc(x.path)}</span></span>
               </label>`).join('')}
           </div>`;
@@ -113,15 +113,15 @@
                 <button class="pill small" data-pp="high">${t('High Performance', 'Высокая')}</button>
                 <button class="pill small" data-pp="power">${t('Power Saver', 'Экономия')}</button>
               </div>
-              <label class="check"><input type="checkbox" id="perf-gm" ${perf.gameMode ? 'checked' : ''}><span>Windows Game Mode</span></label>
-              <label class="check"><input type="checkbox" id="perf-hags" ${perf.hags ? 'checked' : ''}><span>Hardware-Accelerated GPU Scheduling (HAGS)</span></label>
+              <label class="check"><input type="checkbox" disabled id="perf-gm" ${perf.gameMode ? 'checked' : ''}><span>Windows Game Mode</span></label>
+              <label class="check"><input type="checkbox" disabled id="perf-hags" ${perf.hags ? 'checked' : ''}><span>Hardware-Accelerated GPU Scheduling (HAGS)</span></label>
             </div>
 
             <div class="esll-card">
               <h4>${t('Windows Debloat & UI Tweaks', 'Деблоат и настройки интерфейса')}</h4>
               ${(deb.items || []).map(tw => `
                 <label class="check">
-                  <input type="checkbox" data-tw="${esc(tw.id)}" ${tw.active ? 'checked' : ''}>
+                  <input type="checkbox" disabled data-tw="${esc(tw.id)}" ${tw.active ? 'checked' : ''}>
                   <span><b>${esc(tw.name)}</b><span class="hintline">${esc(tw.desc)}</span></span>
                 </label>`).join('')}
             </div>

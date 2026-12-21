@@ -5,22 +5,6 @@
         'telemetry' { return Get-LiveTelemetry }
         'peripherals' { return [pscustomobject]@{ ok = $true; peripherals = Get-CachedPeripherals } }
         'processes' { return Get-TopProcesses $argsObj }
-        'end_process' {
-            $pidVal = [int]$argsObj.pid
-            if ($pidVal -le 4) { return [pscustomobject]@{ ok = $false; error = 'Protected system PID' } }
-            Stop-Process -Id $pidVal -Force -ErrorAction Stop
-            return [pscustomobject]@{ ok = $true }
-        }
-        'open_location' {
-            $p = [string]$argsObj.path
-            if ($p -and (Test-Path -LiteralPath $p)) {
-                Start-Process 'explorer.exe' -ArgumentList ('/select,"' + $p + '"')
-                return [pscustomobject]@{ ok = $true }
-            }
-            return [pscustomobject]@{ ok = $false; error = 'Path not found' }
-        }
-        'dns_test' { return Test-DnsServers }
-        'dns_set' { return Set-DnsPreset ([string]$argsObj.preset) }
         default { return [pscustomobject]@{ ok = $false; error = "Unknown action: $action" } }
     }
 }
@@ -42,7 +26,7 @@ function Get-OverviewCounts {
     return [pscustomobject]@{ ok = $true; programs = $progCount; drivers = $drvCount }
 }
 
-$script:staticHwCache = $null
+
 
 function Get-SystemOverview {
     if (-not $script:staticHwCache) {
@@ -132,8 +116,8 @@ function Get-SystemOverview {
     }
 }
 
-$script:periphCache = $null
-$script:periphCacheAt = [datetime]::MinValue
+
+
 
 function Get-CachedPeripherals {
     $now = Get-Date
@@ -287,7 +271,6 @@ function Get-LiveTelemetry {
     try {
         # Find nvidia-smi.exe via multiple paths (including 64-bit Sysnative for 32-bit processes)
         $nvPaths = @(
-            'nvidia-smi.exe',
             "$env:SystemRoot\System32\nvidia-smi.exe",
             "$env:SystemRoot\Sysnative\nvidia-smi.exe",
             'C:\Windows\System32\nvidia-smi.exe',
@@ -298,10 +281,7 @@ function Get-LiveTelemetry {
         $nvExe = $null
         foreach ($candidate in $nvPaths) {
             try {
-                if ($candidate -notmatch '\\') {
-                    $found = Get-Command $candidate -ErrorAction SilentlyContinue
-                    if ($found) { $nvExe = $found.Source; break }
-                } elseif (Test-Path $candidate) {
+                if (Test-Path -LiteralPath $candidate) {
                     $nvExe = $candidate; break
                 }
             } catch { }
@@ -445,43 +425,4 @@ function Get-TopProcesses($argsObj) {
             }
         }
     return [pscustomobject]@{ ok = $true; items = @($procs) }
-}
-
-function Test-DnsServers {
-    $targets = @(
-        @{ name = 'Cloudflare'; ip = '1.1.1.1' },
-        @{ name = 'Google'; ip = '8.8.8.8' },
-        @{ name = 'Quad9'; ip = '9.9.9.9' },
-        @{ name = 'AdGuard'; ip = '94.140.14.14' }
-    )
-    $res = @()
-    foreach ($t in $targets) {
-        $ms = $null
-        try {
-            $ping = New-Object System.Net.NetworkInformation.Ping
-            $reply = $ping.Send($t.ip, 1200)
-            if ($reply.Status -eq 'Success') { $ms = [int]$reply.RoundtripTime }
-        } catch { }
-        $res += [pscustomobject]@{ name = $t.name; ip = $t.ip; ms = $ms }
-    }
-    return [pscustomobject]@{ ok = $true; results = $res }
-}
-
-function Set-DnsPreset([string]$preset) {
-    $servers = switch ($preset) {
-        'cloudflare' { @('1.1.1.1', '1.0.0.1') }
-        'google'     { @('8.8.8.8', '8.8.4.4') }
-        'quad9'      { @('9.9.9.9', '149.112.112.112') }
-        'auto'       { @() }
-        default      { return [pscustomobject]@{ ok = $false; error = 'Invalid DNS preset' } }
-    }
-    $adapters = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
-    foreach ($ad in $adapters) {
-        if ($servers.Count -eq 0) {
-            Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ResetServerAddresses -ErrorAction Stop
-        } else {
-            Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $servers -ErrorAction Stop
-        }
-    }
-    return [pscustomobject]@{ ok = $true; preset = $preset }
 }

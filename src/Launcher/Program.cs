@@ -16,6 +16,8 @@ namespace WinHealthAudit.Window
 {
     internal static class Launcher
     {
+        private static bool _smoke;
+        private static bool _loaded;
         private static int _port = 8777;
         private static string _webviewDir;
         private static Process _serverProc;
@@ -56,19 +58,20 @@ namespace WinHealthAudit.Window
         }
 
         [STAThread]
-        private static int Main()
+        private static int Main(string[] args)
         {
+            _smoke = args.Length == 1 && args[0] == "--smoke";
             EnableDpiAwareness();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             try
             {
                 Run();
-                return 0;
+                return _loaded ? 0 : 1;
             }
             catch (Exception ex)
             {
-                MessageBox(IntPtr.Zero, ex.Message, "WinHealthAudit", 0x10);
+                if (!_smoke) MessageBox(IntPtr.Zero, ex.Message, "WinHealthAudit", 0x10);
                 return 1;
             }
         }
@@ -79,8 +82,9 @@ namespace WinHealthAudit.Window
             var exePath = Assembly.GetEntryAssembly().Location;
 
             var appRoot = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                _smoke ? Environment.CurrentDirectory : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "WinHealthAudit");
+            if (_smoke && Directory.Exists(appRoot)) throw new IOException("Tests require an empty working directory.");
             var dataDir = Path.Combine(appRoot, "gui");
             _webviewDir = Path.Combine(appRoot, "webview2");
             Directory.CreateDirectory(dataDir);
@@ -110,15 +114,23 @@ namespace WinHealthAudit.Window
 
             var engine = ExtractEngine(appRoot) ?? FindEngine(dir);
 
-            StopOrphanServer();
             if (!IsPortFree(_port))
             {
                 _port = FindFreePort();
             }
             StartServer(script, engine, exePath, _port);
-            WaitForServer(_port);
-
-            OpenStandaloneWindow(appRoot);
+            try
+            {
+                WaitForServer(_port);
+                OpenStandaloneWindow(appRoot);
+            }
+            finally
+            {
+                using (_serverProc)
+                {
+                    if (_serverProc != null && !_serverProc.HasExited) _serverProc.Kill();
+                }
+            }
         }
 
         private static bool _isFullscreen;
@@ -154,143 +166,125 @@ namespace WinHealthAudit.Window
         private static void OpenStandaloneWindow(string appRoot)
         {
             var url = "http://127.0.0.1:" + _port + "/";
+            var wa = Screen.PrimaryScreen != null ? Screen.PrimaryScreen.WorkingArea : new Rectangle(0, 0, 1380, 860);
+            var initW = Math.Min(1380, Math.Max(760, wa.Width - 40));
+            var initH = Math.Min(860, Math.Max(560, wa.Height - 40));
+            var minW = Math.Min(920, Math.Max(640, wa.Width - 40));
+            var minH = Math.Min(640, Math.Max(480, wa.Height - 40));
+
+            var form = new Form
+            {
+                Text = "WinHealthAudit \\\\ ESLL",
+                Width = initW,
+                Height = initH,
+                MinimumSize = new Size(minW, minH),
+                StartPosition = FormStartPosition.CenterScreen,
+                BackColor = Color.Black,
+                ForeColor = Color.White,
+                KeyPreview = true
+            };
+
+            form.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.F11)
+                {
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    ToggleFullscreen(form);
+                }
+            };
+
             try
             {
-                var wa = Screen.PrimaryScreen != null ? Screen.PrimaryScreen.WorkingArea : new Rectangle(0, 0, 1380, 860);
-                var initW = Math.Min(1380, Math.Max(760, wa.Width - 40));
-                var initH = Math.Min(860, Math.Max(560, wa.Height - 40));
-                var minW = Math.Min(920, Math.Max(640, wa.Width - 40));
-                var minH = Math.Min(640, Math.Max(480, wa.Height - 40));
-
-                var form = new Form
+                using (var s = Assembly.GetEntryAssembly().GetManifestResourceStream("logo.ico"))
                 {
-                    Text = "WinHealthAudit \\\\ ESLL",
-                    Width = initW,
-                    Height = initH,
-                    MinimumSize = new Size(minW, minH),
-                    StartPosition = FormStartPosition.CenterScreen,
-                    BackColor = Color.Black,
-                    ForeColor = Color.White,
-                    KeyPreview = true
-                };
+                    if (s != null) form.Icon = new Icon(s);
+                }
+            }
+            catch { }
 
-                form.KeyDown += (s, e) =>
-                {
-                    if (e.KeyCode == Keys.F11)
-                    {
-                        e.Handled = true;
-                        e.SuppressKeyPress = true;
-                        ToggleFullscreen(form);
-                    }
-                };
-
+            form.HandleCreated += (s, e) =>
+            {
                 try
                 {
-                    using (var s = Assembly.GetEntryAssembly().GetManifestResourceStream("logo.ico"))
-                    {
-                        if (s != null) form.Icon = new Icon(s);
-                    }
+                    int dark = 1;
+                    DwmSetWindowAttribute(form.Handle, 20, ref dark, sizeof(int));
                 }
                 catch { }
+            };
 
-                form.HandleCreated += (s, e) =>
+            var webView = new WebView2
+            {
+                Dock = DockStyle.Fill,
+                DefaultBackgroundColor = Color.Black
+            };
+            form.Controls.Add(webView);
+            if (_smoke)
+            {
+                form.Opacity = 0;
+                form.ShowInTaskbar = false;
+                var timeout = new System.Windows.Forms.Timer { Interval = 45000 };
+                timeout.Tick += (s, e) => form.Close();
+                form.FormClosed += (s, e) => timeout.Dispose();
+                timeout.Start();
+            }
+
+            form.Load += async (s, e) =>
+            {
+                try
                 {
-                    try
+                    var userData = Path.Combine(appRoot, "ebwebview");
+                    var env = await CoreWebView2Environment.CreateAsync(null, userData);
+                    await webView.EnsureCoreWebView2Async(env);
+                    webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+                    webView.CoreWebView2.Settings.AreBrowserAcceleratorKeysEnabled = false;
+                    webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
+                    webView.CoreWebView2.Settings.IsZoomControlEnabled = false;
+                    webView.KeyDown += (ks, ke) =>
                     {
-                        int dark = 1;
-                        DwmSetWindowAttribute(form.Handle, 20, ref dark, sizeof(int));
-                    }
-                    catch { }
-                };
-
-                var webView = new WebView2
-                {
-                    Dock = DockStyle.Fill,
-                    DefaultBackgroundColor = Color.Black
-                };
-                form.Controls.Add(webView);
-
-                form.Load += async (s, e) =>
-                {
-                    try
-                    {
-                        var userData = Path.Combine(appRoot, "ebwebview");
-                        var env = await CoreWebView2Environment.CreateAsync(null, userData);
-                        await webView.EnsureCoreWebView2Async(env);
-                        webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
-                        webView.CoreWebView2.Settings.AreBrowserAcceleratorKeysEnabled = false;
-                        webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
-                        webView.CoreWebView2.Settings.IsZoomControlEnabled = false;
-                        webView.KeyDown += (ks, ke) =>
+                        if (ke.KeyCode == Keys.F11)
                         {
-                            if (ke.KeyCode == Keys.F11)
-                            {
-                                ke.Handled = true;
-                                ke.SuppressKeyPress = true;
-                                ToggleFullscreen(form);
-                            }
-                        };
-                        webView.CoreWebView2.WebMessageReceived += (ws, we) =>
+                            ke.Handled = true;
+                            ke.SuppressKeyPress = true;
+                            ToggleFullscreen(form);
+                        }
+                    };
+                    webView.CoreWebView2.WebMessageReceived += (ws, we) =>
+                    {
+                        try
+                        {
+                            if (we.TryGetWebMessageAsString() == "toggle-fullscreen")
+                                form.BeginInvoke((Action)(() => ToggleFullscreen(form)));
+                        }
+                        catch { }
+                    };
+                    webView.CoreWebView2.NavigationStarting += (sender, args) =>
+                        args.Cancel = !args.Uri.StartsWith(url, StringComparison.OrdinalIgnoreCase);
+                    webView.CoreWebView2.NewWindowRequested += (sender, args) => args.Handled = true;
+                    if (_smoke)
+                    {
+                        webView.CoreWebView2.NavigationCompleted += async (sender, args) =>
                         {
                             try
                             {
-                                if (we.TryGetWebMessageAsString() == "toggle-fullscreen")
-                                    form.BeginInvoke((Action)(() => ToggleFullscreen(form)));
+                                _loaded = args.IsSuccess && await webView.CoreWebView2.ExecuteScriptAsync(
+                                    "!!window.WHA && document.querySelectorAll('.mod-btn').length === 11 && !!document.querySelector('#mod-view .mod-title')") == "true";
                             }
-                            catch { }
+                            catch { _loaded = false; }
+                            if (!form.IsDisposed) form.Close();
                         };
-                        webView.CoreWebView2.Navigate(url);
                     }
-                    catch
-                    {
-                        form.Close();
-                        OpenBrowserFallback(url);
-                    }
-                };
-
-                form.FormClosed += (s, e) =>
-                {
-                    try
-                    {
-                        if (_serverProc != null && !_serverProc.HasExited)
-                            _serverProc.Kill();
-                    }
-                    catch { }
-                };
-
-                Application.Run(form);
-            }
-            catch
-            {
-                OpenBrowserFallback(url);
-            }
-        }
-
-        private static void OpenBrowserFallback(string url)
-        {
-            var edges = new[]
-            {
-                @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-                @"C:\Program Files\Microsoft\Edge\Application\msedge.exe"
-            };
-            foreach (var edge in edges)
-            {
-                if (File.Exists(edge))
-                {
-                    Process.Start(edge, "--app=\"" + url + "\"");
-                    return;
+                    else _loaded = true;
+                    webView.CoreWebView2.Navigate(url + (_smoke ? "?nointro=1&mod=tester" : ""));
                 }
-            }
-            Process.Start(url);
-        }
+                catch
+                {
+                    if (!_smoke) MessageBox(form.Handle, "WebView2 could not start. Check the installed runtime.", "WinHealthAudit", 0x10);
+                    form.Close();
+                }
+            };
 
-        private static bool IsElevated()
-        {
-            using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
-            {
-                var principal = new System.Security.Principal.WindowsPrincipal(identity);
-                return principal.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
-            }
+            Application.Run(form);
         }
 
         private static string ExtractEngine(string installDir)
@@ -331,7 +325,7 @@ namespace WinHealthAudit.Window
                     {
                         if (string.IsNullOrEmpty(entry.Name)) continue;
                         var dest = Path.GetFullPath(Path.Combine(dataDir, entry.FullName));
-                        if (!dest.StartsWith(Path.GetFullPath(dataDir), StringComparison.OrdinalIgnoreCase)) continue;
+                        if (!dest.StartsWith(Path.GetFullPath(dataDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
                         Directory.CreateDirectory(Path.GetDirectoryName(dest));
                         entry.ExtractToFile(dest, true);
                     }
@@ -391,28 +385,6 @@ namespace WinHealthAudit.Window
             return p;
         }
 
-        private static void StopOrphanServer()
-        {
-            try
-            {
-                var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-                var sysnativePs = Path.Combine(winDir, "Sysnative", "WindowsPowerShell", "v1.0", "powershell.exe");
-                var psExe = File.Exists(sysnativePs) ? sysnativePs : "powershell.exe";
-                var psi = new ProcessStartInfo
-                {
-                    FileName = psExe,
-                    Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"Get-CimInstance Win32_Process -Filter \\\"Name='powershell.exe'\\\" | Where-Object { $_.CommandLine -like '*WinHealthAudit*app.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                };
-                using (var proc = Process.Start(psi))
-                {
-                    if (proc != null) proc.WaitForExit(2500);
-                }
-            }
-            catch { }
-        }
-
         private static void StartServer(string script, string engine, string exePath, int port)
         {
             var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
@@ -430,6 +402,11 @@ namespace WinHealthAudit.Window
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
+            if (_smoke)
+            {
+                info.EnvironmentVariables["LOCALAPPDATA"] = Environment.CurrentDirectory;
+                info.Arguments += " -NoTray";
+            }
             _serverProc = Process.Start(info);
         }
 
@@ -456,6 +433,7 @@ namespace WinHealthAudit.Window
         {
             for (var attempt = 0; attempt < 80; attempt++)
             {
+                if (_serverProc.HasExited) throw new InvalidOperationException("Local server exited.");
                 if (PageUp(port)) return;
                 Thread.Sleep(250);
             }

@@ -15,6 +15,7 @@ param(
     [int]$Port = 8777,
     [string]$Engine = '',
     [string]$Launcher = '',
+    [switch]$NoTray,
     [switch]$NoBrowser
 )
 
@@ -39,24 +40,7 @@ $lastPath     = Join-Path $settingsDir 'last-result.json'
 $historyDir   = Join-Path $settingsDir 'history'
 $historyPath  = Join-Path $settingsDir 'history.json'
 
-$script:appVersion    = '2.2.1'
-$script:githubRepo    = 'wxrrry/ESLL-WinHealthAudit'
-$script:updateCache   = $null
-$script:updateCacheAt = [datetime]::MinValue
-
-function Compare-SemVer([string]$a, [string]$b) {
-    $pa = @($a.TrimStart('v', 'V').Split('-')[0].Split('.') | ForEach-Object { $n = 0; [void][int]::TryParse($_, [ref]$n); $n })
-    $pb = @($b.TrimStart('v', 'V').Split('-')[0].Split('.') | ForEach-Object { $n = 0; [void][int]::TryParse($_, [ref]$n); $n })
-    $len = [Math]::Max($pa.Count, $pb.Count)
-    for ($i = 0; $i -lt $len; $i++) {
-        $va = if ($i -lt $pa.Count) { $pa[$i] } else { 0 }
-        $vb = if ($i -lt $pb.Count) { $pb[$i] } else { 0 }
-        if ($va -gt $vb) { return 1 }
-        if ($va -lt $vb) { return -1 }
-    }
-    return 0
-}
-
+$script:appVersion    = '3.0.0'
 function Get-ReleaseHistory {
     $notesDirs = @(
         (Join-Path $guiDir 'notes'),
@@ -90,63 +74,6 @@ function Get-ReleaseHistory {
         ($maj * 1000000) + ($min * 1000) + $patch
     } -Descending)
     return [pscustomobject]@{ ok = $true; current = $script:appVersion; items = $sorted }
-}
-
-function Get-UpdateInfo([bool]$force = $false) {
-    $now = Get-Date
-    if (-not $force -and $script:updateCache -and ($now - $script:updateCacheAt).TotalMinutes -lt 10) {
-        return $script:updateCache
-    }
-    try {
-        try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13 } catch {
-            try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
-        }
-        $uri = "https://api.github.com/repos/$($script:githubRepo)/releases/latest"
-        $headers = @{ 'User-Agent' = "WinHealthAudit/$($script:appVersion)"; 'Accept' = 'application/vnd.github+json' }
-        $rel = Invoke-RestMethod -Uri $uri -Headers $headers -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop
-        $latestTag = [string]$rel.tag_name
-        $latestVer = $latestTag.TrimStart('v', 'V')
-        $hasUpdate = (Compare-SemVer $latestVer $script:appVersion) -gt 0
-
-        $setupUrl = ''
-        $sha256Url = ''
-        if ($rel.assets) {
-            $exeAsset = $rel.assets | Where-Object { $_.name -match 'Setup.*\.exe$' -or $_.name -match '\.exe$' } | Select-Object -First 1
-            if ($exeAsset -and $exeAsset.browser_download_url) {
-                $setupUrl = [string]$exeAsset.browser_download_url
-            }
-            $sumAsset = $rel.assets | Where-Object { $_.name -match 'SHA256SUMS' } | Select-Object -First 1
-            if ($sumAsset -and $sumAsset.browser_download_url) {
-                $sha256Url = [string]$sumAsset.browser_download_url
-            }
-        }
-        $pageUrl = if ($rel.html_url) { [string]$rel.html_url } else { "https://github.com/$($script:githubRepo)/releases/latest" }
-        if (-not $setupUrl) { $setupUrl = $pageUrl }
-
-        $res = [pscustomobject]@{
-            ok          = $true
-            current     = $script:appVersion
-            latest      = $latestVer
-            tag         = $latestTag
-            hasUpdate   = $hasUpdate
-            name        = [string]$rel.name
-            body        = [string]$rel.body
-            url         = $pageUrl
-            downloadUrl = $setupUrl
-            sha256Url   = $sha256Url
-            publishedAt = [string]$rel.published_at
-        }
-        $script:updateCache = $res
-        $script:updateCacheAt = $now
-        return $res
-    } catch {
-        return [pscustomobject]@{
-            ok        = $false
-            current   = $script:appVersion
-            hasUpdate = $false
-            error     = $_.Exception.Message
-        }
-    }
 }
 
 # --- settings ------------------------------------------------------------
@@ -186,21 +113,6 @@ function Save-Settings {
     $script:settings | ConvertTo-Json -Depth 6 | Set-Content $settingsPath -Encoding UTF8
 }
 
-function Apply-Startup($enabled) {
-    $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-
-    if ($enabled) {
-        $command = if ($Launcher) {
-            '"' + $Launcher + '"'
-        } else {
-            'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'
-        }
-        Set-ItemProperty -Path $runKey -Name 'WinHealthAudit' -Value $command
-    } else {
-        Remove-ItemProperty -Path $runKey -Name 'WinHealthAudit' -ErrorAction SilentlyContinue
-    }
-}
-
 function Write-Settings($query) {
     foreach ($pair in ($query -split '&')) {
         if (-not $pair) { continue }
@@ -215,16 +127,12 @@ function Write-Settings($query) {
             }
             'autoRun'          { $script:settings.autoRun = ($value -eq '1' -or $value -eq 'true') }
             'lang'             { $script:settings.lang = if ($value -eq 'ru') { 'ru' } else { 'en' } }
-            'out'              { $script:settings.out = $value }
+            'out' { $script:settings.out = if ($value) { Resolve-LocalDirectory $value } else { '' } }
             'notify'           { $script:settings.notify = ($value -eq '1' -or $value -eq 'true') }
             'rerun' {
                 $hours = [int]$value
                 if (@(0, 1, 4, 12) -notcontains $hours) { $hours = 0 }
                 $script:settings.rerun = $hours
-            }
-            'startWithWindows' {
-                $script:settings.startWithWindows = ($value -eq '1' -or $value -eq 'true')
-                Apply-Startup $script:settings.startWithWindows
             }
         }
     }
@@ -234,7 +142,7 @@ function Write-Settings($query) {
 
 function Reports-Dir {
     if ($script:settings.out) {
-        return [Environment]::ExpandEnvironmentVariables([string]$script:settings.out)
+        return Resolve-LocalDirectory $script:settings.out
     }
     return $reports
 }
@@ -462,6 +370,7 @@ function Start-Run([int]$days) {
         param($engine, $days, $outDir)
         # stderr lines arrive wrapped in ErrorRecord - unwrap them, otherwise
         # PowerShell prints the exception type name instead of the line.
+        [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
         & $engine --json --days $days --out $outDir 2>&1 | ForEach-Object {
             if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message }
             else { "$_" }
@@ -532,7 +441,7 @@ function Resolve-ReportPath {
     $path = $script:result.report
     if (-not $path) { return $null }
     if (-not [System.IO.Path]::IsPathRooted($path)) { $path = Join-Path $rootDir $path }
-    if (Test-Path $path) { return $path }
+    if ($path -like '*.md' -and (Test-Path -LiteralPath $path -PathType Leaf)) { return $path }
     return $null
 }
 
@@ -542,6 +451,8 @@ function Send-Response($stream, [string]$status, [string]$contentType, [byte[]]$
     $header = "HTTP/1.1 $status`r`n" +
               "Content-Type: $contentType`r`n" +
               "Content-Length: $($body.Length)`r`n" +
+              "X-Content-Type-Options: nosniff`r`n" +
+              "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'`r`n" +
               "Cache-Control: no-store`r`n" +
               "Connection: close`r`n`r`n"
     $headerBytes = [System.Text.Encoding]::ASCII.GetBytes($header)
@@ -708,11 +619,34 @@ function Start-Tray {
 }
 
 $script:bgJobs = @{}
-$script:bgJobSeq = 0
+
+# Both dispatch paths deny unknown operations before loading any module.
+$readActions = @{
+    system = 'overview','overview_counts','telemetry','peripherals','processes'
+    drivers = 'list','problems','backups'
+    programs = 'installed','quarantine_list'
+    storage = 'drives'
+    optimizer = 'clean_scan','startup_list','services_list','perf_read','debloat_list'
+    privacy = 'overview','ports','permissions','tracking_list','persistence'
+    automation = 'tasks_list','backups_list'
+    benchmark = 'cpu','memory','history'
+}
+
+function Resolve-LocalDirectory([string]$path) {
+    $full = [Environment]::ExpandEnvironmentVariables($path)
+    if ($full -match '^\.[\\/]') { $full = [IO.Path]::GetFullPath($full) }
+    if ($full -notmatch '^[A-Za-z]:\\' -or $full.Substring(2).Contains(':')) { throw 'Local absolute path required' }
+    $full = [IO.Path]::GetFullPath($full)
+    $drive = [IO.DriveInfo]::new($full.Substring(0,3))
+    if ($drive.DriveType -notin 'Fixed','Removable') { throw 'Local drive required' }
+    return $full
+}
 
 function Start-BgJob([string]$mod, [string]$action, $payload) {
-    $script:bgJobSeq++
-    $id = 'job-' + $script:bgJobSeq
+    if ($mod -cne 'storage' -or $action -cnotin 'scan','duplicates') { throw 'Read-only mode' }
+    $payload = @{ path = Resolve-LocalDirectory $payload.path }
+    if ($script:bgJobs.Count -ge 4) { throw 'Job limit reached' }
+    $id = [guid]::NewGuid().ToString('N')
     $modFile = Join-Path (Join-Path $guiDir 'api') ($mod + '.ps1')
     if (-not (Test-Path -LiteralPath $modFile)) {
         throw "Unknown module: $mod"
@@ -756,7 +690,7 @@ function Get-BgJobStatus([string]$id) {
     $j = $entry.job
     $logs = @()
     if (Test-Path -LiteralPath $entry.logFile) {
-        try { $logs = @(Get-Content -Path $entry.logFile -Encoding UTF8 -Tail 120) } catch { }
+        try { $logs = @(Get-Content -Path $entry.logFile -Encoding UTF8 -Tail 120 | ForEach-Object { "$_" }) } catch { }
     }
     $state = [string]$j.State
     $done = ($state -in @('Completed', 'Failed', 'Stopped'))
@@ -782,6 +716,13 @@ function Get-BgJobStatus([string]$id) {
     }
 }
 
+function Remove-ScanJob($id) {
+    $entry = $script:bgJobs[$id]
+    Remove-Job -Job $entry.job -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $entry.logFile,$entry.resFile -Force -ErrorAction SilentlyContinue
+    $script:bgJobs.Remove($id)
+}
+
 function Stop-BgJob([string]$id) {
     if (-not $script:bgJobs.ContainsKey($id)) { return $false }
     $entry = $script:bgJobs[$id]
@@ -790,6 +731,7 @@ function Stop-BgJob([string]$id) {
 }
 
 function Invoke-ModuleEndpoint([string]$mod, [string]$action, [string]$query, [string]$bodyText) {
+    if ($readActions[$mod] -cnotcontains $action) { throw 'Read-only mode' }
     $safeMod = ($mod -replace '[^a-zA-Z0-9_-]', '')
     $modFile = Join-Path (Join-Path $guiDir 'api') ($safeMod + '.ps1')
     if (-not (Test-Path -LiteralPath $modFile)) {
@@ -839,6 +781,10 @@ function Handle-Request($stream, [string]$method, [string]$target, [string]$body
         $query = $target.Substring($question + 1)
     }
 
+    if ($path -like '/api/*' -and $path -notin '/api/state','/api/job/status','/api/report','/api/release-history','/api/history/run' -and $method -cne 'POST') {
+        Send-Text $stream '405 Method Not Allowed' 'POST required'
+        return
+    }
     if ($path -match '^/api/mod/([a-zA-Z0-9_-]+)/([a-zA-Z0-9_-]+)$') {
         $mod = $Matches[1]; $act = $Matches[2]
         try {
@@ -865,7 +811,7 @@ function Handle-Request($stream, [string]$method, [string]$target, [string]$body
         $jid = ''
         if ($query -match 'id=([^&]+)') { $jid = [Uri]::UnescapeDataString($Matches[1]) }
         $st = Get-BgJobStatus $jid
-        if ($st) { Send-Json $stream $st } else { Send-Text $stream '404 Not Found' 'job not found' }
+        if ($st) { Send-Json $stream $st; if ($st.done) { Remove-ScanJob $jid } } else { Send-Text $stream '404 Not Found' 'job not found' }
         return
     }
 
@@ -901,113 +847,10 @@ function Handle-Request($stream, [string]$method, [string]$target, [string]$body
             }
         }
 
-        '/api/app-icon' {
-            $rawPath = ''
-            if ($query -match 'p=([^&]+)') { $rawPath = [Uri]::UnescapeDataString($Matches[1]) }
-            $expanded = [Environment]::ExpandEnvironmentVariables($rawPath)
-            $cleanPath = ($expanded -replace ',\s*-?\d+\s*$', '').Trim().Trim('"')
-            if ($cleanPath -match '^([a-zA-Z]:\\[^"]+\.(exe|ico|dll))') { $cleanPath = $Matches[1] }
-            if ($cleanPath -and (Test-Path -LiteralPath $cleanPath -PathType Leaf)) {
-                try {
-                    Add-Type -AssemblyName System.Drawing -ErrorAction SilentlyContinue
-                    $iconDir = Join-Path $settingsDir 'icons'
-                    New-Item -ItemType Directory -Path $iconDir -Force | Out-Null
-                    $hash = [BitConverter]::ToString(([System.Security.Cryptography.MD5]::Create()).ComputeHash([System.Text.Encoding]::UTF8.GetBytes($cleanPath.ToLowerInvariant()))).Replace('-', '')
-                    $pngPath = Join-Path $iconDir ($hash + '.png')
-                    if (-not (Test-Path -LiteralPath $pngPath)) {
-                        $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($cleanPath)
-                        if ($ico) {
-                            $bmp = $ico.ToBitmap()
-                            $bmp.Save($pngPath, [System.Drawing.Imaging.ImageFormat]::Png)
-                            $bmp.Dispose()
-                            $ico.Dispose()
-                        }
-                    }
-                    if (Test-Path -LiteralPath $pngPath) {
-                        Send-Response $stream '200 OK' 'image/png' ([System.IO.File]::ReadAllBytes($pngPath))
-                        return
-                    }
-                } catch { }
-            }
-            Send-Text $stream '404 Not Found' 'no icon'
-        }
-
         '/api/state' { Send-Json $stream (Get-State) }
-
-        '/api/update-check' {
-            $forceUpd = ($query -match '(^|&)force=1')
-            Send-Json $stream (Get-UpdateInfo $forceUpd)
-        }
-
-        '/api/update-download' {
-            try {
-                $bObj = $null
-                if ($bodyText) { $bObj = $bodyText | ConvertFrom-Json }
-                $dlUrl = if ($bObj -and $bObj.downloadUrl) { [string]$bObj.downloadUrl } else { '' }
-                $sumUrl = if ($bObj -and $bObj.sha256Url) { [string]$bObj.sha256Url } else { '' }
-                $verStr = if ($bObj -and $bObj.version) { ([string]$bObj.version -replace '[^0-9A-Za-z._-]', '') } else { 'latest' }
-                $allowed = '^https://(github\.com/wxrrry/ESLL-WinHealthAudit|objects\.githubusercontent\.com|release-assets\.githubusercontent\.com)/'
-                if (-not ($dlUrl -match $allowed) -or ($dlUrl -notmatch '\.exe(\?|$)')) {
-                    Send-Json $stream ([pscustomobject]@{ ok = $false; error = 'Invalid installer URL' })
-                    return
-                }
-                try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13 } catch {
-                    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
-                }
-                $dest = Join-Path $env:TEMP "WinHealthAudit-Setup-$verStr.exe"
-                Invoke-WebRequest -Uri $dlUrl -OutFile $dest -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
-                $actualHash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLower()
-                $verified = $false
-                if ($sumUrl -and ($sumUrl -match $allowed)) {
-                    $sumText = (Invoke-WebRequest -Uri $sumUrl -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop).Content
-                    $expectedHash = ''
-                    foreach ($line in ($sumText -split "`r?`n")) {
-                        if ($line -match '^\s*([a-fA-F0-9]{64})\s+\*?WinHealthAudit-Setup\.exe\s*$') {
-                            $expectedHash = $Matches[1].ToLower()
-                            break
-                        }
-                    }
-                    if ($expectedHash) {
-                        if ($actualHash -ne $expectedHash) {
-                            Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
-                            Send-Json $stream ([pscustomobject]@{ ok = $false; error = "SHA-256 mismatch (expected $expectedHash, got $actualHash)" })
-                            return
-                        }
-                        $verified = $true
-                    }
-                }
-                Start-Process -FilePath $dest
-                Send-Json $stream ([pscustomobject]@{ ok = $true; verified = $verified; sha256 = $actualHash; path = $dest })
-            } catch {
-                Send-Json $stream ([pscustomobject]@{ ok = $false; error = $_.Exception.Message })
-            }
-        }
 
         '/api/release-history' {
             Send-Json $stream (Get-ReleaseHistory)
-        }
-
-        '/api/open-url' {
-            $targetUrl = ''
-            if ($bodyText) {
-                try {
-                    $bObj = $bodyText | ConvertFrom-Json
-                    if ($bObj -and $bObj.url) { $targetUrl = [string]$bObj.url }
-                } catch { }
-            }
-            if (-not $targetUrl -and $query -match 'u=([^&]+)') {
-                $targetUrl = [Uri]::UnescapeDataString($Matches[1])
-            }
-            if ($targetUrl -match '^https://(github\.com/wxrrry/ESLL-WinHealthAudit|objects\.githubusercontent\.com|release-assets\.githubusercontent\.com)/') {
-                try {
-                    Start-Process -FilePath $targetUrl
-                    Send-Json $stream ([pscustomobject]@{ ok = $true })
-                } catch {
-                    Send-Json $stream ([pscustomobject]@{ ok = $false; error = $_.Exception.Message })
-                }
-            } else {
-                Send-Json $stream ([pscustomobject]@{ ok = $false; error = 'Disallowed URL' })
-            }
         }
 
         '/api/tray' {
@@ -1087,7 +930,7 @@ function Handle-Request($stream, [string]$method, [string]$target, [string]$body
         '/api/open-folder' {
             $folder = Reports-Dir
             New-Item -ItemType Directory -Path $folder -Force | Out-Null
-            Start-Process -FilePath $folder
+            Start-Process -FilePath explorer.exe -ArgumentList ('"' + $folder + '"')
             Send-Json $stream ([pscustomobject]@{ ok = $true })
         }
 
@@ -1100,25 +943,11 @@ function Handle-Request($stream, [string]$method, [string]$target, [string]$body
             }
         }
 
-        '/api/restart-admin' {
-            try {
-                if ($Launcher -and (Test-Path -LiteralPath $Launcher)) {
-                    Start-Process -FilePath $Launcher -Verb RunAs
-                } else {
-                    $psArgs = '-NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -NoBrowser -Port ' + $Port
-                    Start-Process -FilePath 'powershell.exe' -ArgumentList $psArgs -Verb RunAs
-                }
-                Send-Json $stream ([pscustomobject]@{ ok = $true })
-            } catch {
-                Send-Json $stream ([pscustomobject]@{ ok = $false; error = $_.Exception.Message })
-            }
-        }
-
         default {
             $rel = $path.TrimStart('/').Replace('/', '\')
             $staticPath = [System.IO.Path]::GetFullPath((Join-Path $guiDir $rel))
             $guiRoot = [System.IO.Path]::GetFullPath($guiDir)
-            if ($rel -and $staticPath.StartsWith($guiRoot, [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $staticPath -PathType Leaf)) {
+            if ($rel -and $rel -match '^(js|css|sounds)\\[a-zA-Z0-9_\\.-]+\.(js|css|ogg|png)$' -and $staticPath.StartsWith(($guiRoot + '\'), [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $staticPath -PathType Leaf)) {
                 Send-Response $stream '200 OK' (Get-MimeType $staticPath) ([System.IO.File]::ReadAllBytes($staticPath))
             } else {
                 Send-Text $stream '404 Not Found' 'not found'
@@ -1140,37 +969,7 @@ $listener = $null
 try {
     $listener = New-Listener $Port
 } catch {
-    # Another instance may already serve this port - reuse it, unless we are
-    # elevated and the old one is not: then take the port over.
-    $reuse     = $false
-    $takeOver  = $false
-
-    try {
-        $probe = Invoke-WebRequest "http://127.0.0.1:$Port/api/state" -UseBasicParsing -TimeoutSec 2
-        if ($probe.StatusCode -eq 200) {
-            $their = $null
-            try { $their = $probe.Content | ConvertFrom-Json } catch { }
-            if ((Test-Elevated) -and $their -and -not $their.elevated) {
-                $takeOver = $true
-            } else {
-                $reuse = $true
-            }
-        }
-    } catch { }
-
-    if ($takeOver) {
-        try {
-            $conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
-                    Select-Object -First 1
-            if ($conn) { Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue }
-        } catch { }
-        Start-Sleep -Milliseconds 700
-        try { $listener = New-Listener $Port } catch { }
-    } elseif ($reuse) {
-        Write-Host "WinHealthAudit is already running on port $Port"
-        Open-Browser
-        exit 0
-    }
+    $listener = $null
 }
 
 if (-not $listener) {
@@ -1180,7 +979,7 @@ if (-not $listener) {
 
 Write-Host "WinHealthAudit \\ ESLL - window server on $url  (ctrl+c to stop)"
 Open-Browser
-Start-Tray
+if (-not $NoTray) { Start-Tray }
 
 try {
     while ($true) {
@@ -1196,6 +995,10 @@ try {
             $now = Get-Date
             if (($now - $script:lastTick).TotalSeconds -ge 2) {
                 $script:lastTick = $now
+                foreach ($id in @($script:bgJobs.Keys)) {
+                    $jobEnd = $script:bgJobs[$id].job.PSEndTime
+                    if ($jobEnd -and $jobEnd -lt $now.AddMinutes(-5)) { Remove-ScanJob $id }
+                }
                 Test-Rerun
             }
 
@@ -1207,16 +1010,27 @@ try {
         $reader = $null
         try {
             $stream = $client.GetStream()
-            $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8, $false, 4096, $true)
+            $stream.ReadTimeout = 3000
+            $stream.WriteTimeout = 5000
+            $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::GetEncoding(28591), $false, 4096, $true)
             $requestLine = $reader.ReadLine()
 
             if ($requestLine) {
                 $parts = $requestLine.Split(' ')
+                $hostOk = $false
+                $allowed = $true
                 $contentLength = 0
                 while (($line = $reader.ReadLine()) -ne $null -and $line -ne '') {
+                    if ($line -match '^Host:\s*(.*)$') { $hostOk = $Matches[1] -eq "127.0.0.1:$Port" }
+                    if ($line -match '^Origin:\s*(.*)$' -and $Matches[1] -ne $url.TrimEnd('/')) { $allowed = $false }
+                    if ($line -match '^Sec-Fetch-Site:\s*(cross-site|same-site)') { $allowed = $false }
                     if ($line -match '^Content-Length:\s*(\d+)') {
                         $contentLength = [int]$Matches[1]
                     }
+                }
+                if (-not $allowed -or -not $hostOk -or $contentLength -ge 4194304) {
+                    Send-Text $stream '403 Forbidden' 'Invalid request'
+                    continue
                 }
                 $bodyText = ''
                 if ($contentLength -gt 0 -and $contentLength -lt 4194304) {
@@ -1227,7 +1041,8 @@ try {
                         if ($n -le 0) { break }
                         $read += $n
                     }
-                    $bodyText = -join $buf[0..($read - 1)]
+                    if ($read -ne $contentLength) { throw 'Incomplete body' }
+                    $bodyText = [Text.Encoding]::UTF8.GetString([Text.Encoding]::GetEncoding(28591).GetBytes($buf))
                 }
                 if ($parts.Length -ge 2) { Handle-Request $stream $parts[0] $parts[1] $bodyText }
             }
@@ -1252,5 +1067,6 @@ try {
         Remove-Job -Job $script:job -Force -ErrorAction SilentlyContinue
     }
     Get-Job -Name 'WinHealthAudit' -ErrorAction SilentlyContinue | Remove-Job -Force -ErrorAction SilentlyContinue
+    foreach ($id in @($script:bgJobs.Keys)) { Remove-ScanJob $id }
     $listener.Stop()
 }

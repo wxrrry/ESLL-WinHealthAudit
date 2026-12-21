@@ -49,6 +49,8 @@ namespace WinHealthAudit
                 var result = results[index];
                 builder.Append("{\"name\":").Append(Quote(result.Name));
                 builder.Append(",\"detail\":").Append(Quote(result.Detail));
+                builder.Append(",\"elapsedMs\":").Append(result.ElapsedMs.ToString(CultureInfo.InvariantCulture));
+                builder.Append(",\"aborted\":").Append(result.Aborted ? "true" : "false");
                 builder.Append(",\"findings\":").Append(result.Findings.Count.ToString(CultureInfo.InvariantCulture));
                 builder.Append(",\"notes\":").Append(result.Notes.Count.ToString(CultureInfo.InvariantCulture));
                 builder.Append('}');

@@ -44,11 +44,13 @@
           ['ShiftLeft','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash','ShiftRight'],
           ['ControlLeft','MetaLeft','AltLeft','Space','AltRight','ContextMenu','ControlRight']
         ];
-        const label = (c) => c.replace('Key','').replace('Digit','').replace('Left',' L').replace('Right',' R').replace('Control','Ctrl').replace('Escape','Esc').replace('Backquote','`').replace('BracketLeft','[').replace('BracketRight',']').replace('Backslash','\\').replace('Semicolon',';').replace('Quote',"'").replace('Comma',',').replace('Period','.').replace('Slash','/').replace('Minus','-').replace('Equal','=');
+        const label = (c) => c.replace('BracketLeft','[').replace('BracketRight',']').replace('Key','').replace('Digit','').replace('Left',' L').replace('Right',' R').replace('Control','Ctrl').replace('Escape','Esc').replace('Backquote','`').replace('Backslash','\\').replace('Semicolon',';').replace('Quote',"'").replace('Comma',',').replace('Period','.').replace('Slash','/').replace('Minus','-').replace('Equal','=');
         body.innerHTML = `
           <div class="esll-meta" style="margin-bottom:10px">${t('Press any key to verify actuation.', 'Нажимайте клавиши для проверки отклика.')} <span id="kbd-last" class="badge"></span> <button class="hidebtn" id="kbd-rst">${t('Reset', 'Сброс')}</button></div>
-          <div class="kbd-wrap">${rows.map(r => `<div class="kbd-row">${r.map(c => `<div class="kbd-key" data-k="${c}" style="${c==='Space'?'min-width:180px':''}">${esc(label(c))}</div>`).join('')}</div>`).join('')}</div>
+          <div class="kbd-wrap" tabindex="0" role="group" aria-label="${t('Keyboard test','Проверка клавиатуры')}">${rows.map(r => `<div class="kbd-row">${r.map(c => `<div class="kbd-key" data-k="${c}" style="${c==='Space'?'min-width:180px':''}">${esc(label(c))}</div>`).join('')}</div>`).join('')}</div>
         `;
+        const keyboard = body.querySelector('.kbd-wrap');
+        keyboard.focus({ preventScroll: true });
         const onDown = (e) => {
           const el = body.querySelector(`[data-k="${e.code}"]`);
           if (el) { el.classList.add('down', 'hit'); }
@@ -61,7 +63,10 @@
         window.addEventListener('keydown', onDown);
         window.addEventListener('keyup', onUp);
         cleanupFns.push(() => { window.removeEventListener('keydown', onDown); window.removeEventListener('keyup', onUp); });
-        body.querySelector('#kbd-rst').onclick = () => body.querySelectorAll('.kbd-key').forEach(k => k.classList.remove('hit', 'down'));
+        body.querySelector('#kbd-rst').onclick = () => {
+          body.querySelectorAll('.kbd-key').forEach(k => k.classList.remove('hit', 'down'));
+          body.querySelector('#kbd-last').textContent = '';
+        };
       } else if (tab === 'scr') {
         const colors = ['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#808080'];
         body.innerHTML = `

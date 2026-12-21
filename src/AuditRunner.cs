@@ -31,6 +31,7 @@ namespace WinHealthAudit
 
                 if (_progress != null) _progress(index + 1, _checks.Count, check.Name);
 
+                var timer = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
                     results.Add(check.Run(context));
@@ -38,9 +39,11 @@ namespace WinHealthAudit
                 catch (Exception ex)
                 {
                     var failed = new CheckResult(check.Name, "the check threw an exception before it could finish");
+                    failed.Aborted = true;
                     failed.Fail("Check aborted: " + ex.Message, ex.GetType().FullName);
                     results.Add(failed);
                 }
+                results[index].ElapsedMs = timer.ElapsedMilliseconds;
             }
 
             return results;

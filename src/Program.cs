@@ -26,6 +26,7 @@ namespace WinHealthAudit
 
             // In JSON mode the document must be the only thing on stdout, so the
             // progress lines go to stderr where the window version can still read them.
+            if (options.Json) Console.OutputEncoding = new System.Text.UTF8Encoding(false);
             var context = new AuditContext(options, options.Json ? Console.Error : Console.Out);
             context.Trace("Windows Health Audit - " + context.StartedAt.ToString("yyyy-MM-dd HH:mm:ss"));
             context.Trace(string.Format(CultureInfo.InvariantCulture,
@@ -33,14 +34,14 @@ namespace WinHealthAudit
                 options.WindowDays, context.IsElevated ? "yes" : "no"));
             context.Trace(string.Empty);
 
-            var started = DateTime.Now;
+            var timer = System.Diagnostics.Stopwatch.StartNew();
             var results = new AuditRunner(HealthChecks.All()).Run(context);
 
             var reportPath = WriteReport(results, context);
 
             if (options.Json)
             {
-                var seconds = (DateTime.Now - started).TotalSeconds;
+                var seconds = timer.Elapsed.TotalSeconds;
                 Console.Out.Write(JsonReport.Build(results, context, seconds, reportPath));
             }
             else
